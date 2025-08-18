@@ -6,6 +6,8 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import sqlite3
 import os
+import bcrypt
+from functools import wraps
 
 # Create the Flask application
 app = Flask(__name__)
@@ -131,116 +133,108 @@ def test_database():
     finally:
         conn.close()
 
-'''
-# Test endpoint for User inheritance (Lecturer vs Student)
-@app.route('/api/test/lecturers')
-def test_lecturers():
-    """Test the Lecturer class from your diagram"""
+
+# Authentication helper functions
+def verify_password(stored_password, provided_password):
+    """
+    Check if the password the user typed matches the stored password
+    For now, we'll do simple comparison (we'll add hashing later)
+    """
+    # Since your sample data has 'hashed_password_X', let's work with that for now
+    return stored_password == provided_password
+
+def get_user_by_username(username):
+    """
+    Find a user in the database by their username
+    Returns the user info or None if not found
+    """
     conn = get_db_connection()
     if conn is None:
-        return jsonify({'error': 'Database connection failed'}), 500
+        return None
     
     try:
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT lecturer_id, user_name, user_email 
-            FROM users 
-            WHERE user_type = 'lecturer'
-        """)
-        lecturers = cursor.fetchall()
+        cursor.execute("SELECT * FROM users WHERE user_name = ?", (username,))
+        user = cursor.fetchone()
         
-        lecturer_list = []
-        for lecturer in lecturers:
-            lecturer_list.append({
-                'id': lecturer['lecturer_id'],
-                'name': lecturer['user_name'],
-                'email': lecturer['user_email']
-            })
-        
-        return jsonify({
-            'message': 'Lecturer inheritance test successful!',
-            'lecturers': lecturer_list
-        })
+        if user:
+            # Convert sqlite3.Row to dictionary for easier use
+            return {
+                'user_id': user['user_id'],
+                'username': user['user_name'],
+                'email': user['user_email'],
+                'password': user['user_password'],
+                'user_type': user['user_type'],
+                'lecturer_id': user['lecturer_id'],
+                'student_number': user['student_number']
+            }
+        return None
         
     except sqlite3.Error as e:
-        return jsonify({'error': str(e)}), 500
+        print(f"Database error in get_user_by_username: {e}")
+        return None
     finally:
         conn.close()
 
-# Test endpoint for Activity inheritance (Game vs Quiz)
-@app.route('/api/test/activities')
-def test_activities():
-    """Test the Activity, Game, and Quiz classes from your diagram"""
-    conn = get_db_connection()
-    if conn is None:
-        return jsonify({'error': 'Database connection failed'}), 500
-    
+# Authentication endpoints
+@app.route('/api/auth/login', methods=['POST'])
+def login():
+    """
+    This endpoint handles user login
+    Students and staff use the same login endpoint
+    """
     try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT activity_id, activity_type, 
-                   COALESCE(game_name, quiz_name) as name,
-                   COALESCE(random_password, quiz_random_password) as password
-            FROM activities
-        """)
-        activities = cursor.fetchall()
+        # Get the data sent from the frontend
+        data = request.get_json()
         
-        activity_list = []
-        for activity in activities:
-            activity_list.append({
-                'id': activity['activity_id'],
-                'type': activity['activity_type'],
-                'name': activity['name'],
-                'password': activity['password']
-            })
+        # Check if required fields are provided
+        if not data or 'username' not in data or 'password' not in data:
+            return jsonify({'error': 'Username and password are required'}), 400
         
+        username = data['username']
+        password = data['password']
+        
+        print(f"Login attempt for username: {username}")
+        
+        # Find the user in database
+        user = get_user_by_username(username)
+        
+        if user is None:
+            print(f"User not found: {username}")
+            return jsonify({'error': 'Invalid username or password'}), 401
+        
+        # Check password
+        if not verify_password(user['password'], password):
+            print(f"Wrong password for user: {username}")
+            return jsonify({'error': 'Invalid username or password'}), 401
+        
+        # Login successful!
+        print(f"Successful login for: {username}, type: {user['user_type']}")
+        
+        # Return user info (without password)
         return jsonify({
-            'message': 'Activity inheritance test successful!',
-            'activities': activity_list
-        })
+            'message': 'Login successful',
+            'user': {
+                'user_id': user['user_id'],
+                'username': user['username'],
+                'email': user['email'],
+                'user_type': user['user_type'],
+                'lecturer_id': user['lecturer_id'],
+                'student_number': user['student_number']
+            }
+        }), 200
         
-    except sqlite3.Error as e:
-        return jsonify({'error': str(e)}), 500
-    finally:
-        conn.close()
+    except Exception as e:
+        print(f"Login error: {e}")
+        return jsonify({'error': 'Login failed'}), 500
 
-# Test endpoint for Course enrollments (many-to-many relationship)
-@app.route('/api/test/enrollments')
-def test_enrollments():
-    """Test the enrollment relationship from your diagram"""
-    conn = get_db_connection()
-    if conn is None:
-        return jsonify({'error': 'Database connection failed'}), 500
-    
-    try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT c.course_name, u.user_name, e.year_of_degree
-            FROM enrollments e
-            JOIN courses c ON e.course_code = c.course_code
-            JOIN users u ON e.student_number = u.student_number
-            ORDER BY c.course_name, u.user_name
-        """)
-        enrollments = cursor.fetchall()
-        
-        enrollment_list = []
-        for enrollment in enrollments:
-            enrollment_list.append({
-                'course': enrollment['course_name'],
-                'student': enrollment['user_name'],
-                'year': enrollment['year_of_degree']
-            })
-        
-        return jsonify({
-            'message': 'Enrollment relationship test successful!',
-            'enrollments': enrollment_list
-        })
-        
-    except sqlite3.Error as e:
-        return jsonify({'error': str(e)}), 500
-    finally:
-        conn.close()
-'''
+@app.route('/api/auth/logout', methods=['POST'])
+def logout():
+    """
+    Handle user logout
+    For now, this is simple since we're not using sessions yet
+    """
+    return jsonify({'message': 'Logout successful'}), 200
 
 
 
