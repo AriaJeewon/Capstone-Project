@@ -9,6 +9,7 @@ import Header from './components/Header';
 import Navigation from './components/Navigation';
 import StaffDashboard from './pages/StaffDashboard';
 import StudentDashboard from './pages/StudentDashboard';
+import CourseManagement from './pages/CourseManagement';
 
 // Main app content that handles navigation
 function AppContent() {
@@ -42,12 +43,7 @@ function AppContent() {
       
       case 'courses':
         if (isStaff) {
-          return (
-            <div style={{ padding: '20px' }}>
-              <h2>My Courses</h2>
-              <p>Course management page - Coming soon!</p>
-            </div>
-          );
+          return <CourseManagement />;
         } else {
           return (
             <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
