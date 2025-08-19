@@ -236,6 +236,125 @@ def logout():
     """
     return jsonify({'message': 'Logout successful'}), 200
 
+# Course management endpoints
+@app.route('/api/courses', methods=['GET'])
+def get_courses():
+    """
+    Get list of courses
+    Staff see all courses they teach
+    Students see courses they're enrolled in
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # For now, return all courses since we don't have session management yet
+        # In a real system, you'd filter based on the logged-in user
+        cursor.execute("""
+            SELECT c.course_code, c.course_name, c.lecturer_id,
+                   u.user_name as lecturer_name
+            FROM courses c
+            JOIN users u ON c.lecturer_id = u.lecturer_id
+            ORDER BY c.course_code
+        """)
+        
+        courses = cursor.fetchall()
+        
+        # Convert to list of dictionaries
+        course_list = []
+        for course in courses:
+            course_list.append({
+                'course_code': course['course_code'],
+                'course_name': course['course_name'],
+                'lecturer_id': course['lecturer_id'],
+                'lecturer_name': course['lecturer_name']
+            })
+        
+        return jsonify({
+            'courses': course_list,
+            'total': len(course_list)
+        }), 200
+        
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+@app.route('/api/courses/<course_code>', methods=['GET'])
+def get_course_details(course_code):
+    """
+    Get detailed information about a specific course
+    Includes enrolled students and recent activities
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get course information
+        cursor.execute("""
+            SELECT c.course_code, c.course_name, c.lecturer_id,
+                   u.user_name as lecturer_name, u.user_email as lecturer_email
+            FROM courses c
+            JOIN users u ON c.lecturer_id = u.lecturer_id
+            WHERE c.course_code = ?
+        """, (course_code,))
+        
+        course = cursor.fetchone()
+        
+        if not course:
+            return jsonify({'error': 'Course not found'}), 404
+        
+        # Get enrolled students
+        cursor.execute("""
+            SELECT e.student_number, u.user_name as student_name, 
+                   u.user_email as student_email, e.year_of_degree
+            FROM enrollments e
+            JOIN users u ON e.student_number = u.student_number
+            WHERE e.course_code = ?
+            ORDER BY u.user_name
+        """, (course_code,))
+        
+        students = cursor.fetchall()
+        
+        # Get recent activities for this course
+        cursor.execute("""
+            SELECT activity_id, activity_type, date_of_activity, 
+                   activity_completed,
+                   COALESCE(game_name, quiz_name) as activity_name
+            FROM activities
+            WHERE course_code = ?
+            ORDER BY date_of_activity DESC
+            LIMIT 10
+        """, (course_code,))
+        
+        activities = cursor.fetchall()
+        
+        # Convert to dictionaries
+        course_details = {
+            'course_code': course['course_code'],
+            'course_name': course['course_name'],
+            'lecturer_id': course['lecturer_id'],
+            'lecturer_name': course['lecturer_name'],
+            'lecturer_email': course['lecturer_email'],
+            'students': [dict(student) for student in students],
+            'recent_activities': [dict(activity) for activity in activities],
+            'total_students': len(students)
+        }
+        
+        return jsonify(course_details), 200
+        
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+
 
 
 # This runs when the server starts
