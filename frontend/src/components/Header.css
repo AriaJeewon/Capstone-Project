@@ -1,0 +1,108 @@
+/**
+ * Header.css
+ *
+ * This file contains all the styling for the main header component that appears
+ * on all pages. It creates a clean, professional header with the
+ * Motiv-∞ logo on left, page title centered, and user info on right.
+ */
+
+/* Main Header Container - Sets up the header layout and appearance */
+.header {
+  background: white;               /* Clean white background */
+  color: black;                    /* Dark text for readability */
+  padding: 0;                      /* No internal padding */
+  margin-bottom: 0;                /* No bottom margin */
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* Subtle shadow for depth */
+  position: relative;
+}
+
+/* Header Content Container - Flexbox layout for left, center, right sections */
+.header-content {
+  display: flex;                   /* Flexbox for horizontal layout */
+  justify-content: space-between;  /* Space between elements */
+  align-items: center;             /* Vertically center all elements */
+  padding: 10px 30px;              /* Internal spacing */
+}
+
+/* Logo Styling - Left side */
+.logo {
+  display: flex;                   /* Flexbox for logo text layout */
+  align-items: center;             /* Vertically center logo elements */
+  flex: 1;                         /* Take 1/3 of available space */
+}
+
+.logo-text {
+  font-size: 40px;                /* Large, prominent logo text */
+  font-weight: bold;               /* Bold weight for emphasis */
+  color: #344776;                  /* Dark blue text */
+  font-family: 'Arial', sans-serif; /* Clean, readable font */
+}
+
+.logo-image {
+  height: 40px;                   /* Matches logo text size */
+  width: auto;                     /* Maintain aspect ratio */
+  margin-left: 5px;                /* Small space between text and image */
+  vertical-align: middle;          /* Align with text baseline */
+  object-fit: contain;             /* Ensure image scales properly */
+}
+
+/* Center Title Styling */
+.center-title {
+  text-align: center;              /* Center the text */
+  font-size: 26px;                 /* Appropriate size for page title */
+  font-weight: bold;               /* Emphasize the title */
+  color: #344776;                     /* Dark gray color */
+  flex: 1;                         /* Take 1/3 of available space */
+}
+
+/* User Greeting Styling - Right side */
+.user-greeting {
+  font-size: 16px;                 /* Readable size */
+  color: #344776;                     /* Subtle gray color */
+  text-align: right;               /* Align to right */
+  flex: 1;                         /* Take 1/3 of available space */
+}
+
+/* Responsive Design - Mobile and tablet adaptations */
+@media (max-width: 768px) {
+  /* Adjust header content layout for smaller screens */
+  .header-content {
+    padding: 15px 20px;            /* Reduced padding on mobile */
+    flex-direction: column;        /* Stack elements vertically on mobile */
+    gap: 10px;                     /* Space between stacked elements */
+    text-align: center;            /* Center-align all text on mobile */
+  }
+  
+  /* Reset flex properties for mobile */
+  .logo,
+  .center-title,
+  .user-greeting {
+    flex: none;
+    width: 100%;
+    text-align: center;
+  }
+  
+  /* Reduce logo size on mobile devices */
+  .logo-text {
+    font-size: 24px;               /* Smaller font size for mobile */
+  }
+  
+  .logo-image {
+    height: 24px;                  /* Smaller image size on mobile */
+  }
+  
+  /* Adjust text sizes for mobile */
+  .center-title {
+    font-size: 18px;
+    order: 2;                      /* Move to middle on mobile */
+  }
+  
+  .user-greeting {
+    font-size: 14px;
+    order: 3;                      /* Move to bottom on mobile */
+  }
+  
+  .logo {
+    order: 1;                      /* Keep logo at top on mobile */
+  }
+}

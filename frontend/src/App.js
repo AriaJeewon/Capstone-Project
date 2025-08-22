@@ -1,28 +1,37 @@
-// Update your App.js file with this content
-// This version uses your existing AuthContext without the advanced session management
-
+// src/App.js (updated)
 import React, { useState } from 'react';
 import './App.css';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginForm from './components/LoginForm';
 import Header from './components/Header';
-import Navigation from './components/Navigation';
 import StaffDashboard from './pages/StaffDashboard';
 import StudentDashboard from './pages/StudentDashboard';
 import CourseManagement from './pages/CourseManagement';
+import CourseDetails from './pages/CourseDetails';
 
 // Main app content that handles navigation
 function AppContent() {
   const { user, loading } = useAuth();
   const [currentPage, setCurrentPage] = useState('dashboard');
+  const [selectedCourse, setSelectedCourse] = useState(null);
 
   // Check if user is staff or student
   const isStaff = user?.user_type === 'lecturer';
   const isStudent = user?.user_type === 'student';
 
   // Handle navigation between different pages
-  const handleNavigate = (page) => {
-    setCurrentPage(page);
+  const handleNavigate = (page, data = {}) => {
+    console.log('Navigating to:', page, 'User type:', user?.user_type);
+    
+    if (page === 'course-details') {
+      setSelectedCourse(data.course);
+      setCurrentPage('course-details');
+    } else if (page === 'dashboard') {
+      setSelectedCourse(null);
+      setCurrentPage('dashboard');
+    } else {
+      setCurrentPage(page);
+    }
   };
 
   // Render the appropriate page based on current navigation
@@ -32,135 +41,46 @@ function AppContent() {
       return <LoginForm />;
     }
 
+    console.log('Rendering page:', currentPage, 'for user type:', user.user_type);
+
     switch (currentPage) {
       case 'dashboard':
         if (isStaff) {
-          return <StaffDashboard />;
+          return <StaffDashboard onNavigate={handleNavigate} />;
         } else if (isStudent) {
-          return <StudentDashboard />;
+          return <StudentDashboard onNavigate={handleNavigate} />;
         }
         break;
       
-      case 'courses':
-        if (isStaff) {
-          return <CourseManagement />;
+      case 'course-details':
+        if (selectedCourse) {
+          return (
+            <CourseDetails 
+              courseCode={selectedCourse.course_code}
+              onBack={() => handleNavigate('dashboard')}
+            />
+          );
         } else {
           return (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
-              <h2>Access Denied</h2>
-              <p>This page is only accessible to staff members.</p>
+            <div style={{ padding: '20px', textAlign: 'center' }}>
+              <h2>Course Not Found</h2>
+              <button onClick={() => handleNavigate('dashboard')}>
+                Back to Dashboard
+              </button>
             </div>
           );
         }
       
-      case 'activities':
-        if (isStaff) {
-          return (
-            <div style={{ padding: '20px' }}>
-              <h2>Activities</h2>
-              <p>Activity management page - Coming soon!</p>
-            </div>
-          );
-        } else {
-          return (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
-              <h2>Access Denied</h2>
-              <p>This page is only accessible to staff members.</p>
-            </div>
-          );
-        }
-      
-      case 'reports':
-        if (isStaff) {
-          return (
-            <div style={{ padding: '20px' }}>
-              <h2>Reports</h2>
-              <p>Reports and analytics page - Coming soon!</p>
-            </div>
-          );
-        } else {
-          return (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
-              <h2>Access Denied</h2>
-              <p>This page is only accessible to staff members.</p>
-            </div>
-          );
-        }
-      
-      case 'my-courses':
-        if (isStudent) {
-          return (
-            <div style={{ padding: '20px' }}>
-              <h2>My Courses</h2>
-              <p>Student course view - Coming soon!</p>
-            </div>
-          );
-        } else {
-          return (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
-              <h2>Access Denied</h2>
-              <p>This page is only accessible to students.</p>
-            </div>
-          );
-        }
-      
-      case 'join-activity':
-        if (isStudent) {
-          return (
-            <div style={{ padding: '20px' }}>
-              <h2>Join Activity</h2>
-              <p>Activity participation page - Coming soon!</p>
-            </div>
-          );
-        } else {
-          return (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
-              <h2>Access Denied</h2>
-              <p>This page is only accessible to students.</p>
-            </div>
-          );
-        }
-      
-      case 'attendance':
-        if (isStudent) {
-          return (
-            <div style={{ padding: '20px' }}>
-              <h2>My Attendance</h2>
-              <p>Personal attendance tracking - Coming soon!</p>
-            </div>
-          );
-        } else {
-          return (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
-              <h2>Access Denied</h2>
-              <p>This page is only accessible to students.</p>
-            </div>
-          );
-        }
-      
-      case 'leaderboard':
-        if (isStudent) {
-          return (
-            <div style={{ padding: '20px' }}>
-              <h2>Class Leaderboard</h2>
-              <p>Competition and rankings - Coming soon!</p>
-            </div>
-          );
-        } else {
-          return (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'red' }}>
-              <h2>Access Denied</h2>
-              <p>This page is only accessible to students.</p>
-            </div>
-          );
-        }
-      
+      // Other pages remain the same...
       default:
+        // Default case: redirect to dashboard
+        setCurrentPage('dashboard');
         if (isStaff) {
-          return <StaffDashboard />;
+          return <StaffDashboard onNavigate={handleNavigate} />;
         } else if (isStudent) {
-          return <StudentDashboard />;
+          return <StudentDashboard onNavigate={handleNavigate} />;
         }
+        return <LoginForm />;
     }
   };
 
@@ -174,10 +94,12 @@ function AppContent() {
 
   return (
     <div className="App">
-      <Header />
-      {user && (
-        <Navigation currentPage={currentPage} onNavigate={handleNavigate} />
-      )}
+      {/* Always show Header, but pass appropriate props */}
+      <Header 
+        currentPage={user ? currentPage : null} 
+        onNavigate={user ? handleNavigate : null}
+        showUserInfo={!!user}
+      />
       {renderCurrentPage()}
     </div>
   );

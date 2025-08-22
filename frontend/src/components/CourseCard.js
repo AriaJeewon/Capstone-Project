@@ -1,6 +1,4 @@
-// src/components/CourseCard.js
-// This component displays a single course in a nice card format
-
+// src/components/CourseCard.js (UPDATED)
 import React from 'react';
 
 function CourseCard({ course, userType, onViewDetails, onCreateActivity }) {
@@ -8,11 +6,11 @@ function CourseCard({ course, userType, onViewDetails, onCreateActivity }) {
     border: '1px solid #ddd',
     borderRadius: '8px',
     padding: '20px',
-    margin: '10px',
     backgroundColor: 'white',
     boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
     transition: 'transform 0.2s, box-shadow 0.2s',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    height: '100%'
   };
 
   const cardHoverStyle = {
@@ -56,6 +54,7 @@ function CourseCard({ course, userType, onViewDetails, onCreateActivity }) {
       style={cardStyle}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onClick={() => onViewDetails && onViewDetails(course)}
     >
       {/* Course Header */}
       <div style={{ borderBottom: '1px solid #eee', paddingBottom: '15px', marginBottom: '15px' }}>
@@ -100,42 +99,6 @@ function CourseCard({ course, userType, onViewDetails, onCreateActivity }) {
           <p style={{ margin: '5px 0', color: '#666', fontSize: '14px' }}>
             🎯 {course.recent_activities} recent activities
           </p>
-        )}
-      </div>
-
-      {/* Action Buttons */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button 
-          style={primaryButtonStyle}
-          onClick={() => onViewDetails && onViewDetails(course)}
-          onMouseOver={(e) => e.target.style.backgroundColor = '#0056b3'}
-          onMouseOut={(e) => e.target.style.backgroundColor = '#007bff'}
-        >
-          View Details
-        </button>
-
-        {/* Staff-only button */}
-        {userType === 'lecturer' && (
-          <button 
-            style={secondaryButtonStyle}
-            onClick={() => onCreateActivity && onCreateActivity(course)}
-            onMouseOver={(e) => e.target.style.backgroundColor = '#218838'}
-            onMouseOut={(e) => e.target.style.backgroundColor = '#28a745'}
-          >
-            Create Activity
-          </button>
-        )}
-
-        {/* Student-only button */}
-        {userType === 'student' && (
-          <button 
-            style={secondaryButtonStyle}
-            onClick={() => onViewDetails && onViewDetails(course)}
-            onMouseOver={(e) => e.target.style.backgroundColor = '#218838'}
-            onMouseOut={(e) => e.target.style.backgroundColor = '#28a745'}
-          >
-            Join Activity
-          </button>
         )}
       </div>
     </div>
