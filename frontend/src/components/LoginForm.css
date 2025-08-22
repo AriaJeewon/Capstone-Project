@@ -1,0 +1,150 @@
+/**
+ * LoginForm.css
+ *
+ * This file contains all the styling for the login screen using a custom login image
+ * background. It creates an integrated design where the login form appears as an
+ * overlay positioned inside the cloud area of the login image.
+ */
+
+/* Main Container - Sets up the full-screen layout */
+.login-container {
+  width: 100vw;                   /* Full viewport width */
+  height: 100vh;                  /* Exact viewport height */
+  background: white;               /* Clean white background */
+  position: relative;              /* Relative positioning for child elements */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Login Image Background - Main visual element using custom image */
+.login-image-background {
+  position: absolute;              /* Relative positioning for form placement */
+  width: 100vw;                    /* Full width */
+  height: 100vh;                   /* Full height */
+  display: block;                   /* Flexbox for centering content */
+  align-items: center;             /* Vertical centering */
+  justify-content: center;         /* Horizontal centering */
+}
+
+/* Login Background Image - The custom login image */
+.login-background-image {
+  width: 100%;                     /* Full width of container */
+  height: 85%;                    /* Full height of container */
+  object-fit: contain;             /* Contain entire image within viewport */
+  object-position: center;         /* Center the image */
+  max-width: 100vw;               /* Never exceed viewport width */
+  max-height: 100vh;              /* Never exceed viewport height */
+}
+
+/* Login Form Overlay - Positioned inside the cloud area of the image */
+.login-form-overlay {
+  position: absolute;              /* Absolute positioning to place inside cloud */
+  top: 40%;                       /* Position in upper portion of cloud */
+  left: 50%;                      /* Center horizontally */
+  transform: translate(-50%, -50%); /* Center the form precisely */
+  text-align: center;              /* Center all text content */
+  max-width: 280px;               /* Compact form width */
+  width: 90%;                     /* Responsive width */
+  background: rgba(244, 233, 219); /* Semi-transparent white background */
+  padding: 25px 20px;             /* Compact internal spacing */
+  border-radius: 15px;            /* Rounded corners for modern look */
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15); /* Soft shadow for depth */
+  z-index: 5;                     /* Above the background image */
+  backdrop-filter: blur(5px);      /* Subtle blur effect */
+}
+
+/* Error Message - Displays authentication errors */
+.error-message {
+  color: #d32f2f;                 /* Red color for error emphasis */
+  margin-bottom: 15px;            /* Space below error message */
+  padding: 8px;                   /* Internal padding */
+  background-color: #ffebee;      /* Light red background */
+  border-radius: 6px;             /* Rounded corners */
+  border: 1px solid #ffcdd2;      /* Red border */
+  font-size: 14px;               /* Readable font size */
+}
+
+/* Login Form - Main form container */
+.login-form {
+  display: flex;                   /* Flexbox for form layout */
+  flex-direction: column;          /* Stack form elements vertically */
+  gap: 12px;                      /* Compact space between form elements */
+}
+
+/* Form Groups - Individual input sections */
+.form-group {
+  text-align: left;                /* Left-align labels and inputs */
+}
+
+.form-group label {
+  display: block;                  /* Block display for proper spacing */
+  margin-bottom: 6px;              /* Space below label */
+  font-weight: 600;                /* Semi-bold weight for emphasis */
+  color: #333;                     /* Dark gray for readability */
+  font-size: 14px;                /* Compact font size */
+}
+
+/* Form Inputs - Text and password fields */
+.form-input {
+  width: 100%;                     /* Full width of container */
+  padding: 10px;                   /* Comfortable internal spacing */
+  border: 2px solid #ddd;          /* Light gray border */
+  border-radius: 6px;              /* Rounded corners */
+  font-size: 14px;                /* Readable font size */
+  transition: border-color 0.3s ease; /* Smooth border color transition */
+  box-sizing: border-box;          /* Include padding in width calculation */
+}
+
+.form-input:focus {
+  outline: none;                   /* Remove default focus outline */
+  border-color: #17a2b8;          /* Teal border on focus */
+}
+
+/* Login Button - Submit button styling */
+.login-button {
+  width: 100%;                     /* Full width */
+  padding: 12px;                   /* Comfortable button height */
+  background: radial-gradient(circle at center, #69c6a0 0%, #344776 100%); /* Gradient background */
+  color: white;                    /* White text for contrast */
+  border: none;                    /* No border */
+  border-radius: 6px;              /* Rounded corners */
+  font-size: 16px;                /* Large, readable text */
+  font-weight: 600;                /* Semi-bold weight */
+  cursor: pointer;                 /* Hand cursor on hover */
+  transition: transform 0.2s ease, box-shadow 0.2s ease; /* Smooth animations */
+  margin-top: 8px;                 /* Space above button */
+}
+
+/* Responsive Design - Mobile and tablet adaptations */
+@media (max-width: 768px) {
+  /* Adjust logo positioning for mobile */
+  .logo {
+    top: 10px;                     /* Closer to top */
+    left: 15px;                    /* Closer to left */
+  }
+  
+  /* Reduce logo size on mobile */
+  .logo-text {
+    font-size: 24px;               /* Smaller font size */
+  }
+  
+  .logo-image {
+    height: 24px;                  /* Smaller image size on mobile */
+  }
+  
+  /* Adjust form overlay for mobile */
+  .login-form-overlay {
+    top: 40%;                      /* Adjust position for mobile */
+    max-width: 260px;              /* Slightly smaller on mobile */
+    padding: 20px 15px;            /* Reduced padding on mobile */
+  }
+}
+
+@media (max-width: 480px) {
+  .login-form-overlay {
+    top: 45%;                      /* Further adjust for small screens */
+    max-width: 240px;              /* Even smaller on very small screens */
+    padding: 18px 12px;            /* More compact padding */
+  }
+}

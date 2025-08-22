@@ -1,9 +1,103 @@
-// src/pages/CourseDetails.js
-// This page shows detailed information about a specific course
-
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import LecturerTools from '../components/LecturerTools';
+import StudentTools from '../components/StudentTools';
+import Leaderboard from '../components/Leaderboard';
+import Badges from '../components/Badges';
+
+// Reports Section Component
+const ReportsSection = ({ courseCode }) => {
+  const [reportData, setReportData] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportActivity, setReportActivity] = useState('');
+  const [activities, setActivities] = useState([]);
+  const [topScorer, setTopScorer] = useState(null);
+
+  useEffect(() => {
+    // Fetch activities for the course to populate the dropdown
+    axios.get(`http://localhost:5000/api/activities/course/${courseCode}`)
+      .then(res => setActivities(res.data.activities || []))
+      .catch(() => setActivities([]));
+  }, [courseCode]);
+
+  const handleGenerateReport = async () => {
+    if (!courseCode) return;
+    setReportLoading(true);
+    setReportData(null);
+    try {
+      const params = new URLSearchParams({ course_code: courseCode });
+      if (reportActivity) params.set('activity_id', reportActivity);
+      const res = await axios.get(`http://localhost:5000/api/reports/attendance?${params.toString()}`);
+      setReportData(res.data);
+    } catch (err) {
+      setReportData({ error: err.response?.data?.error || 'Failed to load report' });
+    }
+    setReportLoading(false);
+  };
+
+  const handleTopScorer = async () => {
+    if (!reportActivity) return;
+    try {
+      const res = await axios.get(`http://localhost:5000/api/reports/top-scorer?activity_id=${encodeURIComponent(reportActivity)}`);
+      setTopScorer(res.data.top);
+    } catch (err) {
+      setTopScorer(null);
+    }
+  };
+
+  return (
+    <div>
+      <h4>Attendance Report</h4>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+        <label>Activity (optional):</label>
+        <select value={reportActivity} onChange={(e) => setReportActivity(e.target.value)}>
+          <option value="">All for course</option>
+          {activities.map(a => (
+            <option key={a.activity_id} value={a.activity_id}>
+              {a.activity_type === 'quiz' ? a.quiz_name : a.game_name} ({a.activity_type})
+            </option>
+          ))}
+        </select>
+        <button onClick={handleGenerateReport} style={{ padding: '6px 12px' }}>Generate</button>
+        <button onClick={handleTopScorer} disabled={!reportActivity} style={{ padding: '6px 12px' }}>Top Scorer</button>
+      </div>
+      {reportLoading && <p>Loading report...</p>}
+      {reportData && reportData.error && (
+        <p style={{ color: '#b00' }}>{reportData.error}</p>
+      )}
+      {reportData && reportData.attendance && (
+        <div>
+          <p><strong>Course:</strong> {reportData.course_code}</p>
+          {reportData.activity_id && <p><strong>Activity ID:</strong> {reportData.activity_id}</p>}
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr>
+                <th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 6 }}>Student Number</th>
+                <th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 6 }}>Name</th>
+                <th style={{ textAlign: 'left', borderBottom: '1px solid #ccc', padding: 6 }}>Attended</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reportData.attendance.map((row) => (
+                <tr key={row.student_number}>
+                  <td style={{ padding: 6, borderBottom: '1px solid #eee' }}>{row.student_number}</td>
+                  <td style={{ padding: 6, borderBottom: '1px solid #eee' }}>{row.name}</td>
+                  <td style={{ padding: 6, borderBottom: '1px solid #eee' }}>{row.attended ? 'Yes' : 'No'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {topScorer && (
+        <div style={{ marginTop: 12 }}>
+          <p><strong>Top scorer:</strong> {topScorer.name} ({topScorer.student_number}) with score {topScorer.score}</p>
+        </div>
+      )}
+    </div>
+  );
+};
 
 function CourseDetails({ courseCode, onBack }) {
   const { user } = useAuth();
@@ -24,26 +118,12 @@ function CourseDetails({ courseCode, onBack }) {
       setLoading(true);
       setError(null);
       
-      console.log('Fetching details for course:', courseCode);
-      
-      // Make API call to get detailed course information
       const response = await axios.get(`http://localhost:5000/api/courses/${courseCode}`);
-      
-      console.log('Course details received:', response.data);
       setCourseData(response.data);
       
     } catch (err) {
       console.error('Error fetching course details:', err);
-      
-      if (err.response?.status === 404) {
-        setError('Course not found');
-      } else if (err.response) {
-        setError(`Server error: ${err.response.data.error || 'Unknown error'}`);
-      } else if (err.request) {
-        setError('Cannot connect to server. Make sure your backend is running.');
-      } else {
-        setError(`Error: ${err.message}`);
-      }
+      setError('Failed to load course details');
       
       // Fallback data for development
       setCourseData({
@@ -72,7 +152,7 @@ function CourseDetails({ courseCode, onBack }) {
     borderRadius: '8px',
     border: '1px solid #ddd',
     marginBottom: '20px',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+    boxShadow: '5px #ff5050'
   };
 
   const tabsStyle = {
@@ -80,7 +160,8 @@ function CourseDetails({ courseCode, onBack }) {
     backgroundColor: 'white',
     borderRadius: '8px 8px 0 0',
     border: '1px solid #ddd',
-    borderBottom: 'none'
+    borderBottom: 'none',
+    flexWrap: 'wrap'
   };
 
   const tabStyle = {
@@ -88,13 +169,16 @@ function CourseDetails({ courseCode, onBack }) {
     cursor: 'pointer',
     borderRight: '1px solid #ddd',
     backgroundColor: '#f8f9fa',
-    color: '#666'
+    color: '#666',
+    flex: '1',
+    textAlign: 'center',
+    minWidth: '120px'
   };
 
   const activeTabStyle = {
     ...tabStyle,
     backgroundColor: 'white',
-    color: '#007bff',
+    color: '#ff5050',
     fontWeight: 'bold'
   };
 
@@ -107,7 +191,7 @@ function CourseDetails({ courseCode, onBack }) {
   };
 
   const buttonStyle = {
-    backgroundColor: '#007bff',
+    backgroundColor: '#ff5050',
     color: 'white',
     border: 'none',
     padding: '10px 20px',
@@ -123,7 +207,7 @@ function CourseDetails({ courseCode, onBack }) {
         <h3>Loading course details...</h3>
         <div style={{ 
           border: '4px solid #f3f3f3',
-          borderTop: '4px solid #007bff',
+          borderTop: '4px solid #ff5050',
           borderRadius: '50%',
           width: '40px',
           height: '40px',
@@ -144,7 +228,7 @@ function CourseDetails({ courseCode, onBack }) {
           borderRadius: '8px',
           textAlign: 'center'
         }}>
-          <h3>⚠️ Error Loading Course</h3>
+          <h3>Error Loading Course</h3>
           <p>{error}</p>
           <button 
             onClick={onBack}
@@ -156,11 +240,11 @@ function CourseDetails({ courseCode, onBack }) {
             onClick={fetchCourseDetails}
             style={{
               ...buttonStyle,
-              backgroundColor: '#28a745',
+              backgroundColor: '#ff5050',
               marginLeft: '10px'
             }}
           >
-            🔄 Try Again
+            Try Again
           </button>
         </div>
       </div>
@@ -177,7 +261,7 @@ function CourseDetails({ courseCode, onBack }) {
           borderRadius: '8px',
           textAlign: 'center'
         }}>
-          <h4 style={{ color: '#007bff', margin: '0 0 10px 0' }}>👥 Enrolled Students</h4>
+          <h4 style={{ color: '#13a3a4', margin: '0 0 10px 0' }}>🧑‍🎓 Enrolled Students</h4>
           <p style={{ fontSize: '24px', fontWeight: 'bold', margin: 0 }}>
             {courseData.total_students}
           </p>
@@ -189,7 +273,7 @@ function CourseDetails({ courseCode, onBack }) {
           borderRadius: '8px',
           textAlign: 'center'
         }}>
-          <h4 style={{ color: '#28a745', margin: '0 0 10px 0' }}>🎯 Activities Created</h4>
+          <h4 style={{ color: '#13a3a4', margin: '0 0 10px 0' }}>🧩 Activities Created</h4>
           <p style={{ fontSize: '24px', fontWeight: 'bold', margin: 0 }}>
             {courseData.recent_activities?.length || 0}
           </p>
@@ -201,35 +285,45 @@ function CourseDetails({ courseCode, onBack }) {
           borderRadius: '8px',
           textAlign: 'center'
         }}>
-          <h4 style={{ color: '#ffc107', margin: '0 0 10px 0' }}>📊 Avg Attendance</h4>
+          <h4 style={{ color: '#13a3a4', margin: '0 0 10px 0' }}>🪜 Avg Attendance</h4>
           <p style={{ fontSize: '24px', fontWeight: 'bold', margin: 0 }}>
             85%
           </p>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
-        <button 
-          onClick={() => handleCreateActivity(courseData)}
-          style={{
-            ...buttonStyle,
-            backgroundColor: '#28a745'
-          }}
-        >
-          ➕ Create New Activity
-        </button>
+      <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', flexWrap: 'wrap' }}>
+        {user?.user_type === 'lecturer' && (
+          <button 
+            onClick={() => setActiveTab('activities')}
+            style={{
+              ...buttonStyle,
+              backgroundColor: '#ff5050'
+            }}
+          >
+            Create New Activity
+          </button>
+        )}
         <button 
           onClick={() => setActiveTab('students')}
           style={buttonStyle}
         >
-          👥 View Students
+          View Students
         </button>
         <button 
-          onClick={() => setActiveTab('activities')}
+          onClick={() => setActiveTab('leaderboard')}
           style={buttonStyle}
         >
-          🎯 View Activities
+          View Leaderboard
         </button>
+        {user?.user_type === 'student' && (
+          <button 
+            onClick={() => setActiveTab('badges')}
+            style={buttonStyle}
+          >
+            View Badges
+          </button>
+        )}
       </div>
     </div>
   );
@@ -300,133 +394,19 @@ function CourseDetails({ courseCode, onBack }) {
     </div>
   );
 
-  // Render the activities tab content
-  const renderActivitiesTab = () => (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h4>Course Activities</h4>
-        <button 
-          onClick={() => handleCreateActivity(courseData)}
-          style={{
-            ...buttonStyle,
-            backgroundColor: '#28a745'
-          }}
-        >
-          ➕ Create New Activity
-        </button>
-      </div>
-
-      {courseData.recent_activities && courseData.recent_activities.length > 0 ? (
-        <div style={{ display: 'grid', gap: '15px' }}>
-          {courseData.recent_activities.map(activity => (
-            <div key={activity.activity_id} style={{
-              padding: '20px',
-              backgroundColor: '#f8f9fa',
-              borderRadius: '8px',
-              border: '1px solid #ddd'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <h5 style={{ margin: '0 0 5px 0', color: '#007bff' }}>
-                    {activity.activity_name || `${activity.activity_type} Activity`}
-                  </h5>
-                  <p style={{ margin: '0 0 10px 0', color: '#666' }}>
-                    📅 {activity.date_of_activity} • 
-                    🎯 {activity.activity_type === 'quiz' ? 'Quiz' : 'Game'} • 
-                    {activity.activity_completed ? '✅ Completed' : '⏳ Active'}
-                  </p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button style={{
-                    ...buttonStyle,
-                    fontSize: '12px',
-                    padding: '6px 12px'
-                  }}>
-                    📊 View Results
-                  </button>
-                  <button style={{
-                    ...buttonStyle,
-                    fontSize: '12px',
-                    padding: '6px 12px',
-                    backgroundColor: '#6c757d'
-                  }}>
-                    ⚙️ Settings
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
-          <h4>No activities created yet</h4>
-          <p>Create your first activity to start tracking attendance!</p>
-          <button 
-            onClick={() => handleCreateActivity(courseData)}
-            style={{
-              ...buttonStyle,
-              backgroundColor: '#28a745'
-            }}
-          >
-            ➕ Create First Activity
-          </button>
-        </div>
-      )}
-    </div>
-  );
-
   return (
     <div style={containerStyle}>
-      {/* Back Button */}
-      <button 
-        onClick={onBack}
-        style={{
-          ...buttonStyle,
-          backgroundColor: '#6c757d',
-          marginBottom: '20px'
-        }}
-      >
-        ← Back
-      </button>
-
       {/* Course Header */}
       <div style={headerStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', flexWrap: 'wrap'}}>
           <div>
-            <h1 style={{ margin: '0 0 5px 0', color: '#007bff' }}>
+            <h1 style={{ margin: '0 0 5px 0', color: '#344776' }}>
               {courseData.course_code}
             </h1>
-            <h2 style={{ margin: '0 0 10px 0', color: '#333' }}>
+            <h2 style={{ margin: '0 0 10px 0', color: '#13a3a4' }}>
               {courseData.course_name}
             </h2>
-            <p style={{ margin: '0', color: '#666' }}>
-              👨‍🏫 Lecturer: {courseData.lecturer_name} ({courseData.lecturer_email})
-            </p>
           </div>
-          
-          {user?.user_type === 'lecturer' && (
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button 
-                onClick={() => handleCreateActivity(courseData)}
-                style={{
-                  ...buttonStyle,
-                  backgroundColor: '#28a745'
-                }}
-              >
-                ➕ New Activity
-              </button>
-              <button 
-                onClick={() => alert('Course settings coming soon!')}
-                style={{
-                  ...buttonStyle,
-                  backgroundColor: '#ffc107',
-                  color: '#212529'
-                }}
-              >
-                ⚙️ Settings
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -436,51 +416,78 @@ function CourseDetails({ courseCode, onBack }) {
           style={activeTab === 'overview' ? activeTabStyle : tabStyle}
           onClick={() => setActiveTab('overview')}
         >
-          📋 Overview
+          Overview
         </div>
         <div 
           style={activeTab === 'students' ? activeTabStyle : tabStyle}
           onClick={() => setActiveTab('students')}
         >
-          👥 Students ({courseData.total_students})
+          Students ({courseData.total_students})
         </div>
-        <div 
-          style={activeTab === 'activities' ? activeTabStyle : tabStyle}
-          onClick={() => setActiveTab('activities')}
-        >
-          🎯 Activities ({courseData.recent_activities?.length || 0})
-        </div>
-        {user?.user_type === 'lecturer' && (
-          <div 
-            style={activeTab === 'reports' ? activeTabStyle : tabStyle}
-            onClick={() => setActiveTab('reports')}
-          >
-            📊 Reports
-          </div>
+        
+        {user?.user_type === 'lecturer' ? (
+          <>
+            <div 
+              style={activeTab === 'activities' ? activeTabStyle : tabStyle}
+              onClick={() => setActiveTab('activities')}
+            >
+              Create Activities
+            </div>
+            <div 
+              style={activeTab === 'reports' ? activeTabStyle : tabStyle}
+              onClick={() => setActiveTab('reports')}
+            >
+              Reports
+            </div>
+          </>
+        ) : (
+          <>
+            <div 
+              style={activeTab === 'activities' ? activeTabStyle : tabStyle}
+              onClick={() => setActiveTab('activities')}
+            >
+              Activities
+            </div>
+            <div 
+              style={activeTab === 'badges' ? activeTabStyle : tabStyle}
+              onClick={() => setActiveTab('badges')}
+            >
+              Badges
+            </div>
+          </>
         )}
+        
+        <div 
+          style={activeTab === 'leaderboard' ? activeTabStyle : tabStyle}
+          onClick={() => setActiveTab('leaderboard')}
+        >
+          Leaderboard
+        </div>
       </div>
 
       {/* Tab Content */}
       <div style={contentStyle}>
         {activeTab === 'overview' && renderOverviewTab()}
         {activeTab === 'students' && renderStudentsTab()}
-        {activeTab === 'activities' && renderActivitiesTab()}
+        {activeTab === 'activities' && (
+          user?.user_type === 'lecturer' ? (
+            <LecturerTools courseCode={courseCode} />
+          ) : (
+            <StudentTools courseCode={courseCode} />
+          )
+        )}
         {activeTab === 'reports' && (
-          <div style={{ textAlign: 'center', padding: '40px' }}>
-            <h4>📊 Course Reports</h4>
-            <p>Detailed analytics and reports will be available here.</p>
-            <p style={{ color: '#666' }}>Coming soon in Step 9!</p>
-          </div>
+          <ReportsSection courseCode={courseCode} />
+        )}
+        {activeTab === 'leaderboard' && (
+          <Leaderboard courseCode={courseCode} />
+        )}
+        {activeTab === 'badges' && (
+          <Badges courseCode={courseCode} />
         )}
       </div>
     </div>
   );
-
-  // Helper function for creating activity (placeholder for now)
-  function handleCreateActivity(course) {
-    console.log('Creating activity for:', course.course_code);
-    alert(`Create Activity for ${course.course_code}\n\nThis feature will be implemented in Step 8!\n\nFor now, you can:\n1. Choose activity type (Quiz/Game)\n2. Set activity name\n3. Generate password\n4. Set time limits`);
-  }
 }
 
 export default CourseDetails;

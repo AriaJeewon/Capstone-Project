@@ -8,6 +8,9 @@ import sqlite3
 import os
 import bcrypt
 from functools import wraps
+import random
+import json
+import time
 
 # Create the Flask application
 app = Flask(__name__)
@@ -354,8 +357,381 @@ def get_course_details(course_code):
     finally:
         conn.close()
 
+# Add these new endpoints to your existing app.py file
 
+# Leaderboard endpoint
+@app.route('/api/leaderboard/<course_code>', methods=['GET'])
+def get_leaderboard(course_code):
+    """
+    Get leaderboard for a specific course
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get leaderboard data
+        cursor.execute("""
+            SELECT l.rank, u.user_name as student_name, 
+                   u.student_number, l.total_score
+            FROM leaderboards l
+            JOIN users u ON l.student_number = u.student_number
+            WHERE l.course_code = ?
+            ORDER BY l.rank
+        """, (course_code,))
+        
+        leaderboard = cursor.fetchall()
+        
+        # Convert to list of dictionaries
+        leaderboard_list = []
+        for entry in leaderboard:
+            leaderboard_list.append({
+                'rank': entry['rank'],
+                'student_name': entry['student_name'],
+                'student_number': entry['student_number'],
+                'total_score': entry['total_score']
+            })
+        
+        return jsonify({
+            'leaderboard': leaderboard_list
+        }), 200
+        
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
 
+# Badges endpoint
+@app.route('/api/badges/<course_code>/<student_number>', methods=['GET'])
+def get_badges(course_code, student_number):
+    """
+    Get badges for a specific student in a course
+    """
+    # For now, return mock data
+    # In a real implementation, you would query the database
+    
+    badges = [
+        {'id': 1, 'name': 'Quiz Master', 'description': 'Completed 5 quizzes with perfect score', 'earned': True},
+        {'id': 2, 'name': 'Attendance King', 'description': 'Perfect attendance for 4 weeks', 'earned': True},
+        {'id': 3, 'name': 'Speed Demon', 'description': 'Completed activity in record time', 'earned': False},
+        {'id': 4, 'name': 'Top Performer', 'description': 'Ranked #1 in the leaderboard', 'earned': True}
+    ]
+    
+    return jsonify({'badges': badges}), 200
+
+# Add these new endpoints to your existing app.py file
+
+# Activity creation endpoint (UPDATED to support both quiz and wordle)
+@app.route('/api/activities', methods=['POST'])
+def create_activity():
+    """
+    Create a new activity (quiz or wordle)
+    """
+    try:
+        data = request.get_json()
+        
+        # Validate required fields
+        if not data or 'course_code' not in data or 'activity_type' not in data:
+            return jsonify({'error': 'Course code and activity type are required'}), 400
+        
+        conn = get_db_connection()
+        if conn is None:
+            return jsonify({'error': 'Database connection failed'}), 500
+        
+        try:
+            cursor = conn.cursor()
+            
+            # Generate a unique activity ID
+            activity_id = f"ACT{int(time.time())}{random.randint(100, 999)}"
+            password = random.randint(100000, 999999)
+            
+            # Insert activity into database
+            if data['activity_type'] == 'quiz':
+                cursor.execute("""
+                    INSERT INTO activities (activity_id, course_code, activity_type, 
+                                           quiz_name, number_of_questions, quiz_random_password)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                """, (activity_id, data['course_code'], 'quiz', 
+                      data.get('name', 'Untitled Quiz'), 
+                      data.get('number_of_questions', 0),
+                      password))
+                
+                # Insert questions if provided
+                if 'questions' in data and data['questions']:
+                    for i, question in enumerate(data['questions']):
+                        quest_id = f"Q{activity_id}{i}"
+                        cursor.execute("""
+                            INSERT INTO questions (quest_id, activity_id, quest_text, 
+                                                  quest_type, correct_answer)
+                            VALUES (?, ?, ?, ?, ?)
+                        """, (quest_id, activity_id, question.get('text', ''),
+                              question.get('type', 'multiple_choice'), question.get('answer', '')))
+                
+            elif data['activity_type'] == 'wordle':
+                # Validate Wordle word
+                word = data.get('word', '').strip().lower()
+                if not word or len(word) < 3 or len(word) > 15:
+                    return jsonify({'error': 'Wordle word must be 3-15 letters long'}), 400
+                
+                cursor.execute("""
+                    INSERT INTO activities (activity_id, course_code, activity_type, 
+                                           game_name, random_password)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (activity_id, data['course_code'], 'game', 
+                      data.get('name', f'Wordle: {word.upper()}'),
+                      password))
+                
+                # Store the Wordle word in a separate table or as JSON in description field
+                # For now, we'll use a simple approach and store it in the game_name field
+                cursor.execute("""
+                    UPDATE activities SET game_name = ?, quiz_name = ? 
+                    WHERE activity_id = ?
+                """, (f"Wordle Game", word, activity_id))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Activity created successfully',
+                'activity_id': activity_id,
+                'random_password': password,
+                'activity_type': data['activity_type']
+            }), 201
+            
+        except sqlite3.Error as e:
+            return jsonify({'error': f'Database error: {str(e)}'}), 500
+        finally:
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+# Get activities for a specific course
+@app.route('/api/activities/course/<course_code>', methods=['GET'])
+def get_course_activities(course_code):
+    """
+    Get all activities for a specific course
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get activities with questions for quizzes
+        cursor.execute("""
+            SELECT a.activity_id, a.course_code, a.activity_type, a.date_of_activity,
+                   a.activity_completed, a.game_name, a.quiz_name, a.number_of_questions,
+                   a.random_password, a.quiz_random_password
+            FROM activities a
+            WHERE a.course_code = ?
+            ORDER BY a.created_at DESC
+        """, (course_code,))
+        
+        activities = cursor.fetchall()
+        
+        # Convert to list of dictionaries and get questions for quizzes
+        activity_list = []
+        for activity in activities:
+            activity_dict = dict(activity)
+            
+            # Get questions for quiz activities
+            if activity['activity_type'] == 'quiz':
+                cursor.execute("""
+                    SELECT quest_text, quest_type, correct_answer
+                    FROM questions
+                    WHERE activity_id = ?
+                    ORDER BY quest_id
+                """, (activity['activity_id'],))
+                
+                questions = cursor.fetchall()
+                activity_dict['questions'] = [dict(q) for q in questions]
+            
+            # For Wordle games, get the word from quiz_name field (our storage hack)
+            elif activity['activity_type'] == 'game':
+                cursor.execute("""
+                    SELECT quiz_name as word FROM activities WHERE activity_id = ?
+                """, (activity['activity_id'],))
+                word_result = cursor.fetchone()
+                if word_result:
+                    activity_dict['word'] = word_result['word']
+            
+            activity_list.append(activity_dict)
+        
+        return jsonify({
+            'activities': activity_list,
+            'total': len(activity_list)
+        }), 200
+        
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+# Activity submission endpoint
+@app.route('/api/activities/<activity_id>/submit', methods=['POST'])
+def submit_activity(activity_id):
+    """
+    Submit completed activity (quiz or wordle)
+    """
+    try:
+        data = request.get_json()
+        
+        if not data or 'student_number' not in data:
+            return jsonify({'error': 'Student number is required'}), 400
+        
+        conn = get_db_connection()
+        if conn is None:
+            return jsonify({'error': 'Database connection failed'}), 500
+        
+        try:
+            cursor = conn.cursor()
+            
+            # Get activity details
+            cursor.execute("""
+                SELECT * FROM activities WHERE activity_id = ?
+            """, (activity_id,))
+            
+            activity = cursor.fetchone()
+            if not activity:
+                return jsonify({'error': 'Activity not found'}), 404
+            
+            # Check if already submitted
+            cursor.execute("""
+                SELECT id FROM attendance WHERE student_number = ? AND activity_id = ?
+            """, (data['student_number'], activity_id))
+            
+            if cursor.fetchone():
+                return jsonify({'error': 'Activity already submitted'}), 400
+            
+            score = 0
+            response_data = {}
+            
+            if activity['activity_type'] == 'quiz':
+                # Handle quiz submission
+                answers = data.get('answers', [])
+                
+                # Get correct answers
+                cursor.execute("""
+                    SELECT quest_text, correct_answer FROM questions 
+                    WHERE activity_id = ? ORDER BY quest_id
+                """, (activity_id,))
+                
+                questions = cursor.fetchall()
+                
+                # Calculate score
+                if questions:
+                    correct_count = 0
+                    for i, question in enumerate(questions):
+                        if i < len(answers) and answers[i] == question['correct_answer']:
+                            correct_count += 1
+                    
+                    score = (correct_count / len(questions)) * 100
+                
+                response_data = {
+                    'score': score,
+                    'correct_answers': len(questions) if questions else 0,
+                    'total_questions': len(questions) if questions else 0
+                }
+                
+                # Store quiz responses as JSON
+                student_response = json.dumps(answers)
+            
+            elif activity['activity_type'] == 'game':  # Wordle
+                # Handle wordle submission
+                attempts = data.get('wordle_attempts', [])
+                
+                # Get the target word
+                target_word = activity['quiz_name']  # Using our storage hack
+                
+                # Check if they got it right
+                success = any(attempt.lower() == target_word.lower() for attempt in attempts)
+                
+                score = 100 if success else 0
+                
+                response_data = {
+                    'wordle_success': success,
+                    'attempts_used': len(attempts),
+                    'correct_word': target_word,
+                    'max_attempts': len(target_word)
+                }
+                
+                # Store wordle attempts as JSON
+                student_response = json.dumps({
+                    'attempts': attempts,
+                    'target_word': target_word,
+                    'success': success
+                })
+            
+            # Record attendance/submission
+            cursor.execute("""
+                INSERT INTO attendance (student_number, activity_id, student_response, score)
+                VALUES (?, ?, ?, ?)
+            """, (data['student_number'], activity_id, student_response, score))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Activity submitted successfully',
+                **response_data
+            }), 200
+            
+        except sqlite3.Error as e:
+            return jsonify({'error': f'Database error: {str(e)}'}), 500
+        finally:
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+# Get activity details for students
+@app.route('/api/activities/<activity_id>', methods=['GET'])
+def get_activity_details(activity_id):
+    """
+    Get detailed information about a specific activity
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get activity
+        cursor.execute("""
+            SELECT * FROM activities WHERE activity_id = ?
+        """, (activity_id,))
+        
+        activity = cursor.fetchone()
+        if not activity:
+            return jsonify({'error': 'Activity not found'}), 404
+        
+        activity_dict = dict(activity)
+        
+        # Get questions for quiz activities
+        if activity['activity_type'] == 'quiz':
+            cursor.execute("""
+                SELECT quest_text, quest_type, correct_answer
+                FROM questions
+                WHERE activity_id = ?
+                ORDER BY quest_id
+            """, (activity_id,))
+            
+            questions = cursor.fetchall()
+            activity_dict['questions'] = [dict(q) for q in questions]
+        
+        # For Wordle games, get the word
+        elif activity['activity_type'] == 'game':
+            activity_dict['word'] = activity['quiz_name']  # Using our storage hack
+        
+        return jsonify(activity_dict), 200
+        
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
 
 # This runs when the server starts
 if __name__ == '__main__':
