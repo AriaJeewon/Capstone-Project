@@ -13,16 +13,29 @@
 
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
+import axios from 'axios';
 import './Header.css';
 
 function Header({ currentPage, onNavigate, showUserInfo }) {
   // Get current user information from authentication context
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   
   // Handle logo click to navigate to dashboard (only when logged in)
   const handleLogoClick = () => {
     if (onNavigate) {
       onNavigate('dashboard');
+    }
+  };
+
+  // Handle logout
+  const handleLogout = async () => {
+    try {
+      await axios.post('http://localhost:5000/api/auth/logout');
+      logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Still logout locally even if server request fails
+      logout();
     }
   };
 
@@ -58,10 +71,17 @@ function Header({ currentPage, onNavigate, showUserInfo }) {
           </div>
         )*/}
         
-        {/* Right: User Greeting (only when logged in) */}
+        {/* Right: User Greeting and Logout (only when logged in) */}
         {showUserInfo && user && (
           <div className="user-greeting">
-            Welcome back, {user.username}!
+            <span>Welcome back, {user.username}!</span>
+            <button 
+              onClick={handleLogout}
+              className="logout-button"
+              title="Logout"
+            >
+              🚪 Logout
+            </button>
           </div>
         )}
       </div>
