@@ -112,50 +112,6 @@
   font-weight: 600;
 }
 
-/* Activity Completed Message */
-.activity-completed-message {
-  text-align: center;
-  padding: 40px 20px;
-  background: #f8f9fa;
-  border: 2px solid #28a745;
-  border-radius: 12px;
-  margin: 20px 0;
-}
-
-.completion-icon {
-  font-size: 48px;
-  margin-bottom: 20px;
-}
-
-.activity-completed-message h3 {
-  color: #28a745;
-  margin-bottom: 15px;
-  font-size: 24px;
-}
-
-.activity-completed-message p {
-  color: #666;
-  margin-bottom: 20px;
-  font-size: 16px;
-}
-
-.completion-details {
-  background: white;
-  padding: 20px;
-  border-radius: 8px;
-  margin: 20px 0;
-  border: 1px solid #e1e8ed;
-}
-
-.completion-details p {
-  margin: 10px 0;
-  font-size: 16px;
-}
-
-.completion-details strong {
-  color: #333;
-}
-
 .activity-details {
   background-color: white;
   border-radius: 12px;
@@ -363,176 +319,7 @@
   box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
 }
 
-/* Scrambled Word Styles */
-.scrambled-word-section {
-  margin-top: 20px;
-}
-
-.scrambled-word-section h4 {
-  margin-bottom: 20px;
-  color: #2c3e50;
-  font-size: 20px;
-}
-
-.scrambled-word-info {
-  background: #e8f4fd;
-  padding: 15px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  border-left: 4px solid #007bff;
-}
-
-.scrambled-word-info p {
-  margin: 5px 0;
-  font-size: 14px;
-}
-
-.scrambled-letters-display {
-  background: #f8f9fa;
-  padding: 20px;
-  border-radius: 12px;
-  margin: 20px 0;
-  text-align: center;
-  border: 2px solid #e9ecef;
-}
-
-.scrambled-letters-display h5 {
-  margin: 0 0 15px 0;
-  color: #495057;
-  font-size: 16px;
-}
-
-.scrambled-letters {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.scrambled-letter {
-  display: inline-block;
-  width: 50px;
-  height: 50px;
-  background: linear-gradient(135deg, #007bff, #0056b3);
-  color: white;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  font-weight: bold;
-  text-transform: uppercase;
-  box-shadow: 0 2px 4px rgba(0, 123, 255, 0.3);
-  transition: transform 0.2s ease;
-}
-
-.scrambled-letter:hover {
-  transform: scale(1.05);
-}
-
-.attempts-display {
-  background: #fff3cd;
-  padding: 15px;
-  border-radius: 8px;
-  margin: 20px 0;
-  border-left: 4px solid #ffc107;
-}
-
-.attempts-display h5 {
-  margin: 0 0 10px 0;
-  color: #856404;
-  font-size: 16px;
-}
-
-.attempts-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.attempt-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  background: white;
-  border-radius: 6px;
-  border: 1px solid #e9ecef;
-}
-
-.attempt-number {
-  font-weight: bold;
-  color: #6c757d;
-  min-width: 20px;
-}
-
-.attempt-word {
-  flex: 1;
-  font-family: 'Courier New', monospace;
-  font-weight: bold;
-  color: #495057;
-}
-
-.attempt-status {
-  font-size: 16px;
-}
-
-.no-attempts {
-  color: #6c757d;
-  font-style: italic;
-  margin: 0;
-}
-
-.scrambled-word-input {
-  display: flex;
-  gap: 15px;
-  margin: 20px 0;
-  align-items: center;
-}
-
-.scrambled-word-input input {
-  flex: 1;
-  padding: 12px;
-  border: 2px solid #e1e5e9;
-  border-radius: 8px;
-  font-size: 16px;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  font-weight: bold;
-}
-
-.scrambled-word-input input:focus {
-  outline: none;
-  border-color: #007bff;
-  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
-}
-
-.game-instructions {
-  background: #d1ecf1;
-  padding: 15px;
-  border-radius: 8px;
-  margin: 20px 0;
-  border-left: 4px solid #17a2b8;
-}
-
-.game-instructions h5 {
-  margin: 0 0 10px 0;
-  color: #0c5460;
-  font-size: 16px;
-}
-
-.game-instructions ul {
-  margin: 0;
-  padding-left: 20px;
-}
-
-.game-instructions li {
-  margin: 5px 0;
-  color: #0c5460;
-  font-size: 14px;
-}
-
-/* Legacy Wordle Styles (keeping for compatibility) */
+/* Wordle Styles */
 .wordle-section {
   margin-top: 20px;
 }
@@ -750,21 +537,6 @@
     align-items: stretch;
   }
   
-  .scrambled-letters {
-    gap: 8px;
-  }
-  
-  .scrambled-letter {
-    width: 40px;
-    height: 40px;
-    font-size: 16px;
-  }
-  
-  .scrambled-word-input {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
   .wordle-legend {
     justify-content: center;
   }
@@ -781,12 +553,6 @@
 
 @media (max-width: 480px) {
   .wordle-cell {
-    width: 35px;
-    height: 35px;
-    font-size: 14px;
-  }
-  
-  .scrambled-letter {
     width: 35px;
     height: 35px;
     font-size: 14px;

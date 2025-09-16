@@ -18,8 +18,8 @@ function LecturerTools({ courseCode }) {
     { text: '', type: 'multiple_choice', answer: '', options: ['', '', '', ''] }
   ]);
   
-  // Scrambled Word-specific state
-  const [scrambledWord, setScrambledWord] = useState('');
+  // Wordle-specific state
+  const [wordleWord, setWordleWord] = useState('');
   
   const [creationResult, setCreationResult] = useState(null);
 
@@ -45,7 +45,7 @@ function LecturerTools({ courseCode }) {
     setActivityName('');
     setActivityType('quiz');
     setQuestions([{ text: '', type: 'multiple_choice', answer: '', options: ['', '', '', ''] }]);
-    setScrambledWord('');
+    setWordleWord('');
     setCreationResult(null);
   };
 
@@ -94,19 +94,19 @@ function LecturerTools({ courseCode }) {
         setCreationResult({ error: 'At least one complete question (with text, all options, and correct answer) is required' });
         return false;
       }
-    } else if (activityType === 'scrambled_word') {
-      if (!scrambledWord.trim()) {
-        setCreationResult({ error: 'Scrambled word is required' });
+    } else if (activityType === 'wordle') {
+      if (!wordleWord.trim()) {
+        setCreationResult({ error: 'Wordle word is required' });
         return false;
       }
       
-      if (scrambledWord.length < 3 || scrambledWord.length > 15) {
-        setCreationResult({ error: 'Scrambled word must be 3-15 letters long' });
+      if (wordleWord.length < 3 || wordleWord.length > 15) {
+        setCreationResult({ error: 'Wordle word must be 3-15 letters long' });
         return false;
       }
       
-      if (!/^[a-zA-Z]+$/.test(scrambledWord)) {
-        setCreationResult({ error: 'Scrambled word must contain only letters' });
+      if (!/^[a-zA-Z]+$/.test(wordleWord)) {
+        setCreationResult({ error: 'Wordle word must contain only letters' });
         return false;
       }
     }
@@ -151,8 +151,8 @@ function LecturerTools({ courseCode }) {
 
         payload.questions = validQuestions;
         payload.number_of_questions = validQuestions.length;
-      } else if (activityType === 'scrambled_word') {
-        payload.word = scrambledWord.trim().toLowerCase();
+      } else if (activityType === 'wordle') {
+        payload.word = wordleWord.trim().toLowerCase();
       }
 
       console.log('Creating activity with payload:', payload);
@@ -163,7 +163,7 @@ function LecturerTools({ courseCode }) {
         success: true,
         activity_id: response.data.activity_id,
         password: response.data.random_password,
-        message: `${activityType === 'quiz' ? 'Quiz' : 'Scrambled Word game'} created successfully!`
+        message: `${activityType === 'quiz' ? 'Quiz' : 'Wordle game'} created successfully!`
       });
 
       // Refresh activities list
@@ -216,7 +216,7 @@ function LecturerTools({ courseCode }) {
                 required
               >
                 <option value="quiz">Quiz</option>
-                <option value="scrambled_word">Scrambled Word Game</option>
+                <option value="wordle">Wordle Game</option>
               </select>
             </div>
 
@@ -299,27 +299,27 @@ function LecturerTools({ courseCode }) {
               </div>
             )}
 
-            {activityType === 'scrambled_word' && (
-              <div className="scrambled-word-section">
-                <h4>Scrambled Word Configuration</h4>
+            {activityType === 'wordle' && (
+              <div className="wordle-section">
+                <h4>Wordle Configuration</h4>
                 <p className="info-note">
-                  Create a scrambled word game where students unscramble the letters to form the correct word. 
-                  They get 5 attempts to guess the word correctly.
+                  Create a Wordle game where students guess the target word. 
+                  They get the same number of attempts as letters in the word.
                 </p>
                 
                 <div className="form-group">
-                  <label htmlFor="scrambledWord">Target Word *</label>
+                  <label htmlFor="wordleWord">Target Word *</label>
                   <input
-                    id="scrambledWord"
+                    id="wordleWord"
                     type="text"
-                    value={scrambledWord}
-                    onChange={(e) => setScrambledWord(e.target.value.replace(/[^a-zA-Z]/g, ''))}
-                    placeholder="Enter the word students must unscramble (3-15 letters)"
+                    value={wordleWord}
+                    onChange={(e) => setWordleWord(e.target.value.replace(/[^a-zA-Z]/g, ''))}
+                    placeholder="Enter the word students must guess (3-15 letters)"
                     maxLength="15"
                     style={{ textTransform: 'uppercase' }}
                   />
                   <small className="form-help">
-                    Word length: {scrambledWord.length} letters | Students get 5 guesses
+                    Word length: {wordleWord.length} letters | Students get {wordleWord.length} guesses
                   </small>
                 </div>
               </div>
@@ -330,7 +330,7 @@ function LecturerTools({ courseCode }) {
                 type="submit"
                 disabled={!selectedCourse || creating}
               >
-                {creating ? '⏳ Creating...' : `✨ Create ${activityType === 'quiz' ? 'Quiz' : 'Scrambled Word Game'}`}
+                {creating ? '⏳ Creating...' : `✨ Create ${activityType === 'quiz' ? 'Quiz' : 'Wordle Game'}`}
               </button>
               <button
                 type="button"
@@ -399,7 +399,7 @@ function LecturerTools({ courseCode }) {
                           borderRadius: '4px',
                           fontSize: '12px'
                         }}>
-                          {activity.activity_type === 'quiz' ? '📝 Quiz' : '🎮 Scrambled Word'}
+                          {activity.activity_type === 'quiz' ? '📝 Quiz' : '🎮 Wordle'}
                         </span>
                       </td>
                       <td>

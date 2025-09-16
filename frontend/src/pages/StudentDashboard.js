@@ -78,7 +78,6 @@ function StudentDashboard({ onNavigate }) {
         </div>
       </div>
 
-
       {/* Main Content Area */}
       <div className="student-main-content">
         {/* Dashboard Header */}

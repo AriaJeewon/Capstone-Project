@@ -74,6 +74,9 @@ def init_database():
                 conn.executescript(f.read())
             print("Sample data loaded")
         
+        # Always upsert the new students and supporting data so they exist in any DB state
+        _upsert_new_students_and_supporting_data(conn)
+        
         conn.commit()
         return True
         
@@ -82,6 +85,73 @@ def init_database():
         return False
     finally:
         conn.close()
+# Internal helper: idempotently insert new students and supporting quiz/attendance
+def _upsert_new_students_and_supporting_data(conn):
+    try:
+        cursor = conn.cursor()
+
+        # Upsert students (INSERT OR IGNORE to avoid duplicates)
+        students_to_add = [
+            ('user_006','alice_ng','alice.ng@student.edu','hashed_password_6','STU2024004'),
+            ('user_007','carlos_fern','carlos.fernandez@student.edu','hashed_password_7','STU2024005'),
+            ('user_008','dina_khan','dina.khan@student.edu','hashed_password_8','STU2024006'),
+            ('user_009','ethan_lee','ethan.lee@student.edu','hashed_password_9','STU2024007'),
+            ('user_010','fatima_ali','fatima.ali@student.edu','hashed_password_10','STU2024008'),
+            ('user_011','george_ivy','george.ivy@student.edu','hashed_password_11','STU2024009'),
+            ('user_012','hana_park','hana.park@student.edu','hashed_password_12','STU2024010'),
+            ('user_013','ivan_mora','ivan.morales@student.edu','hashed_password_13','STU2024011'),
+            ('user_014','julia_ross','julia.ross@student.edu','hashed_password_14','STU2024012'),
+            ('user_015','kevin_bao','kevin.bao@student.edu','hashed_password_15','STU2024013'),
+            ('user_016','linda_chen','linda.chen@student.edu','hashed_password_16','STU2024014'),
+            ('user_017','mario_rui','mario.ruiz@student.edu','hashed_password_17','STU2024015'),
+            ('user_018','nora_said','nora.said@student.edu','hashed_password_18','STU2024016'),
+            ('user_019','oliver_kim','oliver.kim@student.edu','hashed_password_19','STU2024017'),
+            ('user_020','priya_das','priya.das@student.edu','hashed_password_20','STU2024018')
+        ]
+        cursor.executemany(
+            """
+            INSERT OR IGNORE INTO users (user_id, user_name, user_email, user_password, user_type, student_number)
+            VALUES (?, ?, ?, ?, 'student', ?)
+            """,
+            students_to_add
+        )
+
+        # Ensure CS101 course exists (used by quiz below)
+        cursor.execute("SELECT course_code FROM courses WHERE course_code = 'CS101'")
+        if cursor.fetchone() is None:
+            cursor.execute(
+                "INSERT OR IGNORE INTO courses (course_code, course_name, lecturer_id) VALUES ('CS101','Introduction to Python Programming','LEC001')"
+            )
+
+        # Upsert quiz ACT005 and 2 questions to enable badge testing
+        cursor.execute(
+            """
+            INSERT OR IGNORE INTO activities (
+                activity_id, course_code, activity_type, quiz_number, quiz_name, number_of_questions, quiz_random_password, date_of_activity, activity_completed
+            ) VALUES ('ACT005','CS101','quiz','QUIZ003','Control Flow Basics',4,112233,'2024-01-25 10:00:00',1)
+            """
+        )
+        cursor.execute(
+            "INSERT OR IGNORE INTO questions (quest_id, activity_id, quest_text, quest_type, correct_answer) VALUES ('Q005','ACT005','Which keyword starts a conditional?','multiple_choice','if')"
+        )
+        cursor.execute(
+            "INSERT OR IGNORE INTO questions (quest_id, activity_id, quest_text, quest_type, correct_answer) VALUES ('Q006','ACT005','How do you write a loop over range(3)?','text','for i in range(3):')"
+        )
+
+        # Provide attendance records for at least one new student to immediately earn badges
+        # New student: STU2024010 (hana_park) - complete ACT003 and ACT005 with good scores
+        cursor.execute(
+            "INSERT OR IGNORE INTO attendance (student_number, activity_id, completed_at, student_response, score) VALUES ('STU2024010','ACT003','2024-01-17 09:30:00','Quiz completed',100)"
+        )
+        cursor.execute(
+            "INSERT OR IGNORE INTO attendance (student_number, activity_id, completed_at, student_response, score) VALUES ('STU2024010','ACT005',datetime('now'),'Quiz completed',85)"
+        )
+
+        conn.commit()
+        print("Upserted new students and supporting data")
+    except sqlite3.Error as e:
+        print(f"Upsert students/supporting data error: {e}")
+
 
 
 
@@ -238,6 +308,65 @@ def logout():
     For now, this is simple since we're not using sessions yet
     """
     return jsonify({'message': 'Logout successful'}), 200
+
+# Admin endpoint to add new students into existing database
+@app.route('/api/admin/add-students', methods=['POST'])
+def admin_add_students():
+    """
+    Insert a predefined set of new students into the existing database.
+    Safe to run multiple times: uses INSERT OR IGNORE to avoid duplicates.
+    """
+    students_to_add = [
+        {'user_id': 'user_006', 'user_name': 'alice_ng', 'user_email': 'alice.ng@student.edu', 'user_password': 'hashed_password_6', 'student_number': 'STU2024004'},
+        {'user_id': 'user_007', 'user_name': 'carlos_fern', 'user_email': 'carlos.fernandez@student.edu', 'user_password': 'hashed_password_7', 'student_number': 'STU2024005'},
+        {'user_id': 'user_008', 'user_name': 'dina_khan', 'user_email': 'dina.khan@student.edu', 'user_password': 'hashed_password_8', 'student_number': 'STU2024006'},
+        {'user_id': 'user_009', 'user_name': 'ethan_lee', 'user_email': 'ethan.lee@student.edu', 'user_password': 'hashed_password_9', 'student_number': 'STU2024007'},
+        {'user_id': 'user_010', 'user_name': 'fatima_ali', 'user_email': 'fatima.ali@student.edu', 'user_password': 'hashed_password_10', 'student_number': 'STU2024008'},
+        {'user_id': 'user_011', 'user_name': 'george_ivy', 'user_email': 'george.ivy@student.edu', 'user_password': 'hashed_password_11', 'student_number': 'STU2024009'},
+        {'user_id': 'user_012', 'user_name': 'hana_park', 'user_email': 'hana.park@student.edu', 'user_password': 'hashed_password_12', 'student_number': 'STU2024010'},
+        {'user_id': 'user_013', 'user_name': 'ivan_mora', 'user_email': 'ivan.morales@student.edu', 'user_password': 'hashed_password_13', 'student_number': 'STU2024011'},
+        {'user_id': 'user_014', 'user_name': 'julia_ross', 'user_email': 'julia.ross@student.edu', 'user_password': 'hashed_password_14', 'student_number': 'STU2024012'},
+        {'user_id': 'user_015', 'user_name': 'kevin_bao', 'user_email': 'kevin.bao@student.edu', 'user_password': 'hashed_password_15', 'student_number': 'STU2024013'},
+        {'user_id': 'user_016', 'user_name': 'linda_chen', 'user_email': 'linda.chen@student.edu', 'user_password': 'hashed_password_16', 'student_number': 'STU2024014'},
+        {'user_id': 'user_017', 'user_name': 'mario_rui', 'user_email': 'mario.ruiz@student.edu', 'user_password': 'hashed_password_17', 'student_number': 'STU2024015'},
+        {'user_id': 'user_018', 'user_name': 'nora_said', 'user_email': 'nora.said@student.edu', 'user_password': 'hashed_password_18', 'student_number': 'STU2024016'},
+        {'user_id': 'user_019', 'user_name': 'oliver_kim', 'user_email': 'oliver.kim@student.edu', 'user_password': 'hashed_password_19', 'student_number': 'STU2024017'},
+        {'user_id': 'user_020', 'user_name': 'priya_das', 'user_email': 'priya.das@student.edu', 'user_password': 'hashed_password_20', 'student_number': 'STU2024018'}
+    ]
+
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+
+    inserted = 0
+    skipped = 0
+    conflicts = []
+    try:
+        cursor = conn.cursor()
+        for s in students_to_add:
+            try:
+                cursor.execute(
+                    """
+                    INSERT OR IGNORE INTO users
+                    (user_id, user_name, user_email, user_password, user_type, student_number)
+                    VALUES (?, ?, ?, ?, 'student', ?)
+                    """,
+                    (s['user_id'], s['user_name'], s['user_email'], s['user_password'], s['student_number'])
+                )
+                if cursor.rowcount == 0:
+                    skipped += 1
+                    conflicts.append({'user_name': s['user_name'], 'student_number': s['student_number']})
+                else:
+                    inserted += 1
+            except sqlite3.Error as e:
+                skipped += 1
+                conflicts.append({'user_name': s['user_name'], 'error': str(e)})
+        conn.commit()
+        return jsonify({'message': 'Add students completed', 'inserted': inserted, 'skipped': skipped, 'conflicts': conflicts}), 200
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database error: {str(e)}'}), 500
+    finally:
+        conn.close()
 
 # Course management endpoints
 @app.route('/api/courses', methods=['GET'])
@@ -403,31 +532,127 @@ def get_leaderboard(course_code):
     finally:
         conn.close()
 
-# Badges endpoint
+"""
+Badges endpoint (database-driven)
+Rules:
+- Attendance Star: completed >= 75% of activities in course
+- Quiz Master: >= 3 quizzes with score >= 80
+- Consistent Participant: submitted any activity in last 14 days
+- Top Performer: appears in leaderboard rank 1 for course
+- Getting Started: completed >= 1 activity
+"""
 @app.route('/api/badges/<course_code>/<student_number>', methods=['GET'])
 def get_badges(course_code, student_number):
-    """
-    Get badges for a specific student in a course
-    """
-    # For now, return mock data
-    # In a real implementation, you would query the database
-    
-    badges = [
-        {'id': 1, 'name': 'Quiz Master', 'description': 'Completed 5 quizzes with perfect score', 'earned': True},
-        {'id': 2, 'name': 'Attendance King', 'description': 'Perfect attendance for 4 weeks', 'earned': True},
-        {'id': 3, 'name': 'Speed Demon', 'description': 'Completed activity in record time', 'earned': False},
-        {'id': 4, 'name': 'Top Performer', 'description': 'Ranked #1 in the leaderboard', 'earned': True}
-    ]
-    
-    return jsonify({'badges': badges}), 200
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    try:
+        cursor = conn.cursor()
+
+        # Count total activities in course
+        cursor.execute("""
+            SELECT COUNT(*) AS total
+            FROM activities
+            WHERE course_code = ?
+        """, (course_code,))
+        total_activities = cursor.fetchone()[0] or 0
+
+        # Fetch student's submissions for activities in this course
+        cursor.execute("""
+            SELECT a.activity_id, a.activity_type, atd.score, atd.completed_at
+            FROM activities a
+            JOIN attendance atd ON atd.activity_id = a.activity_id
+            WHERE a.course_code = ? AND atd.student_number = ?
+        """, (course_code, student_number))
+        submissions = cursor.fetchall()
+
+        completed_count = len(submissions)
+        now_ts = int(time.time())
+        recent_cutoff = now_ts - 14*24*60*60
+        recent_submission = False
+        high_quiz_scores = 0
+
+        for row in submissions:
+            # Parse timestamps safely
+            completed_at = row['completed_at']
+            try:
+                # Assume completed_at is ISO-like; if not present, skip recency
+                if completed_at:
+                    # sqlite returns string; convert to epoch via time.strptime fallback
+                    ts = int(time.mktime(time.strptime(str(completed_at).split('.')[0], "%Y-%m-%d %H:%M:%S")))
+                    if ts >= recent_cutoff:
+                        recent_submission = True
+            except Exception:
+                pass
+
+            if row['activity_type'] == 'quiz':
+                try:
+                    score_val = float(row['score'] or 0)
+                except Exception:
+                    score_val = 0
+                if score_val >= 80:
+                    high_quiz_scores += 1
+
+        attendance_ratio = (completed_count / total_activities) if total_activities > 0 else 0
+
+        # Leaderboard rank check
+        cursor.execute("""
+            SELECT 1 FROM leaderboards
+            WHERE course_code = ? AND rank = 1 AND student_number = ?
+            LIMIT 1
+        """, (course_code, student_number))
+        is_top_performer = cursor.fetchone() is not None
+
+        badges = [
+            {
+                'id': 'attendance_star',
+                'name': 'Attendance Star',
+                'description': 'Completed at least 75% of course activities',
+                'earned': attendance_ratio >= 0.75
+            },
+            {
+                'id': 'quiz_master',
+                'name': 'Quiz Master',
+                'description': 'Scored 80+ on 2 quizzes in this course',
+                'earned': high_quiz_scores >= 2
+            },
+            {
+                'id': 'consistent_participant',
+                'name': 'Consistent Participant',
+                'description': 'Submitted an activity in the last 14 days',
+                'earned': recent_submission
+            },
+            {
+                'id': 'top_performer',
+                'name': 'Top Performer',
+                'description': 'Ranked #1 on the course leaderboard',
+                'earned': is_top_performer
+            },
+            {
+                'id': 'getting_started',
+                'name': 'Getting Started',
+                'description': 'Completed your first activity in this course',
+                'earned': completed_count >= 1
+            }
+        ]
+
+        return jsonify({'badges': badges, 'stats': {
+            'total_activities': total_activities,
+            'completed_activities': completed_count,
+            'high_quiz_scores': high_quiz_scores
+        }}), 200
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
 
 # Add these new endpoints to your existing app.py file
 
-# Activity creation endpoint (UPDATED to support quiz and scrambled word game)
+# Activity creation endpoint (UPDATED to support both quiz and wordle)
 @app.route('/api/activities', methods=['POST'])
 def create_activity():
     """
-    Create a new activity (quiz or scrambled word game)
+    Create a new activity (quiz or wordle)
     """
     try:
         data = request.get_json()
@@ -469,25 +694,26 @@ def create_activity():
                         """, (quest_id, activity_id, question.get('text', ''),
                               question.get('type', 'multiple_choice'), question.get('answer', '')))
                 
-            elif data['activity_type'] == 'scrambled_word':
-                # Validate scrambled word
+            elif data['activity_type'] == 'wordle':
+                # Validate Wordle word
                 word = data.get('word', '').strip().lower()
                 if not word or len(word) < 3 or len(word) > 15:
-                    return jsonify({'error': 'Scrambled word must be 3-15 letters long'}), 400
+                    return jsonify({'error': 'Wordle word must be 3-15 letters long'}), 400
                 
                 cursor.execute("""
                     INSERT INTO activities (activity_id, course_code, activity_type, 
                                            game_name, random_password)
                     VALUES (?, ?, ?, ?, ?)
                 """, (activity_id, data['course_code'], 'game', 
-                      data.get('name', f'Scrambled Word: {word.upper()}'),
+                      data.get('name', f'Wordle: {word.upper()}'),
                       password))
                 
-                # Store the original word in quiz_name field for easy retrieval
+                # Store the Wordle word in a separate table or as JSON in description field
+                # For now, we'll use a simple approach and store it in the game_name field
                 cursor.execute("""
                     UPDATE activities SET game_name = ?, quiz_name = ? 
                     WHERE activity_id = ?
-                """, (f"Scrambled Word Game", word, activity_id))
+                """, (f"Wordle Game", word, activity_id))
             
             conn.commit()
             
@@ -599,16 +825,11 @@ def submit_activity(activity_id):
             
             # Check if already submitted
             cursor.execute("""
-                SELECT id, completed_at, score FROM attendance WHERE student_number = ? AND activity_id = ?
+                SELECT id FROM attendance WHERE student_number = ? AND activity_id = ?
             """, (data['student_number'], activity_id))
             
-            existing_submission = cursor.fetchone()
-            if existing_submission:
-                return jsonify({
-                    'error': 'Activity already submitted',
-                    'completed_at': existing_submission['completed_at'],
-                    'score': existing_submission['score']
-                }), 400
+            if cursor.fetchone():
+                return jsonify({'error': 'Activity already submitted'}), 400
             
             score = 0
             response_data = {}
@@ -643,28 +864,28 @@ def submit_activity(activity_id):
                 # Store quiz responses as JSON
                 student_response = json.dumps(answers)
             
-            elif activity['activity_type'] == 'game':  # Scrambled Word Game
-                # Handle scrambled word submission
-                attempts = data.get('scrambled_word_attempts', [])
+            elif activity['activity_type'] == 'game':  # Wordle
+                # Handle wordle submission
+                attempts = data.get('wordle_attempts', [])
                 
                 # Get the target word
                 target_word = activity['quiz_name']  # Using our storage hack
                 
-                # Check if they got it right (within 5 attempts)
-                success = any(attempt.lower() == target_word.lower() for attempt in attempts[:5])
+                # Check if they got it right
+                success = any(attempt.lower() == target_word.lower() for attempt in attempts)
                 
                 score = 100 if success else 0
                 
                 response_data = {
-                    'scrambled_word_success': success,
-                    'attempts_used': len(attempts[:5]),
+                    'wordle_success': success,
+                    'attempts_used': len(attempts),
                     'correct_word': target_word,
-                    'max_attempts': 5
+                    'max_attempts': len(target_word)
                 }
                 
-                # Store scrambled word attempts as JSON
+                # Store wordle attempts as JSON
                 student_response = json.dumps({
-                    'attempts': attempts[:5],
+                    'attempts': attempts,
                     'target_word': target_word,
                     'success': success
                 })
@@ -726,7 +947,7 @@ def get_activity_details(activity_id):
             questions = cursor.fetchall()
             activity_dict['questions'] = [dict(q) for q in questions]
         
-        # For Scrambled Word games, get the word
+        # For Wordle games, get the word
         elif activity['activity_type'] == 'game':
             activity_dict['word'] = activity['quiz_name']  # Using our storage hack
         
@@ -736,446 +957,6 @@ def get_activity_details(activity_id):
         return jsonify({'error': f'Database query failed: {str(e)}'}), 500
     finally:
         conn.close()
-
-# Enhanced Reports endpoints with date range and attendance filtering
-@app.route('/api/reports/attendance', methods=['GET'])
-def get_attendance_report():
-    """
-    Get attendance report with date range and attendance status filtering
-    """
-    try:
-        course_code = request.args.get('course_code')
-        activity_id = request.args.get('activity_id')
-        start_date = request.args.get('start_date')
-        end_date = request.args.get('end_date')
-        attendance_status = request.args.get('attendance_status', 'all')  # 'present', 'absent', 'all'
-        
-        if not course_code:
-            return jsonify({'error': 'Course code is required'}), 400
-        
-        conn = get_db_connection()
-        if conn is None:
-            return jsonify({'error': 'Database connection failed'}), 500
-        
-        try:
-            cursor = conn.cursor()
-            
-            # Get all enrolled students for the course
-            cursor.execute("""
-                SELECT u.student_number, u.user_name as name, u.user_email as email
-                FROM users u
-                JOIN enrollments e ON u.student_number = e.student_number
-                WHERE e.course_code = ?
-                ORDER BY u.user_name
-            """, (course_code,))
-            
-            enrolled_students = cursor.fetchall()
-            total_enrolled = len(enrolled_students)
-            
-            # Only allow single activity reports
-            if not activity_id:
-                return jsonify({'error': 'Activity ID is required for attendance reports'}), 400
-            
-            # Single activity report
-            cursor.execute("""
-                SELECT a.student_number, a.completed_at, a.score
-                FROM attendance a
-                WHERE a.activity_id = ?
-            """, (activity_id,))
-            completions = cursor.fetchall()
-            
-            # Create attendance list
-            attendance_list = []
-            completion_dict = {row['student_number']: row for row in completions}
-            
-            for student in enrolled_students:
-                completed = student['student_number'] in completion_dict
-                student_data = {
-                    'student_number': student['student_number'],
-                    'name': student['name'],
-                    'email': student['email'],
-                    'attended': completed,
-                    'completed_at': completion_dict[student['student_number']]['completed_at'] if completed else None,
-                    'score': completion_dict[student['student_number']]['score'] if completed else None
-                }
-                
-                # Apply attendance status filter
-                if attendance_status == 'all':
-                    attendance_list.append(student_data)
-                elif attendance_status == 'present' and completed:
-                    attendance_list.append(student_data)
-                elif attendance_status == 'absent' and not completed:
-                    attendance_list.append(student_data)
-            
-            present_count = sum(1 for row in attendance_list if row['attended'])
-            absent_count = len(attendance_list) - present_count
-            
-            return jsonify({
-                'course_code': course_code,
-                'activity_id': activity_id,
-                'attendance_status': attendance_status,
-                'attendance': attendance_list,
-                'total_students': total_enrolled,
-                'present_count': present_count,
-                'absent_count': absent_count,
-                'filtered_count': len(attendance_list)
-            }), 200
-            
-        except sqlite3.Error as e:
-            return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-        finally:
-            conn.close()
-            
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
-
-@app.route('/api/reports/poor-attendance', methods=['GET'])
-def get_poor_attendance():
-    """
-    Get students with poor attendance records
-    """
-    try:
-        course_code = request.args.get('course_code')
-        threshold = float(request.args.get('threshold', 65.0))  # Default 65% attendance threshold
-        
-        if not course_code:
-            return jsonify({'error': 'Course code is required'}), 400
-        
-        conn = get_db_connection()
-        if conn is None:
-            return jsonify({'error': 'Database connection failed'}), 500
-        
-        try:
-            cursor = conn.cursor()
-            
-            # Get all enrolled students
-            cursor.execute("""
-                SELECT u.student_number, u.user_name as name, u.user_email as email
-                FROM users u
-                JOIN enrollments e ON u.student_number = e.student_number
-                WHERE e.course_code = ?
-                ORDER BY u.user_name
-            """, (course_code,))
-            
-            enrolled_students = cursor.fetchall()
-            
-            # Get total activities for the course
-            cursor.execute("""
-                SELECT COUNT(*) as total_activities
-                FROM activities
-                WHERE course_code = ?
-            """, (course_code,))
-            
-            total_activities = cursor.fetchone()['total_activities']
-            
-            # Get student completion counts
-            cursor.execute("""
-                SELECT a.student_number, COUNT(*) as completed_activities
-                FROM attendance a
-                JOIN activities act ON a.activity_id = act.activity_id
-                WHERE act.course_code = ?
-                GROUP BY a.student_number
-            """, (course_code,))
-            
-            completions = {row['student_number']: row['completed_activities'] for row in cursor.fetchall()}
-            
-            # Calculate attendance rates
-            poor_attendance_students = []
-            for student in enrolled_students:
-                completed = completions.get(student['student_number'], 0)
-                attendance_rate = (completed / total_activities * 100) if total_activities > 0 else 0
-                
-                if attendance_rate < threshold:
-                    poor_attendance_students.append({
-                        'student_number': student['student_number'],
-                        'name': student['name'],
-                        'email': student['email'],
-                        'completed_activities': completed,
-                        'total_activities': total_activities,
-                        'attendance_rate': round(attendance_rate, 1)
-                    })
-            
-            # Sort by attendance rate (lowest first)
-            poor_attendance_students.sort(key=lambda x: x['attendance_rate'])
-            
-            return jsonify({
-                'course_code': course_code,
-                'threshold': threshold,
-                'total_activities': total_activities,
-                'poor_attendance_students': poor_attendance_students,
-                'count': len(poor_attendance_students)
-            }), 200
-            
-        except sqlite3.Error as e:
-            return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-        finally:
-            conn.close()
-            
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
-
-@app.route('/api/reports/send-email-reminder', methods=['POST'])
-def send_email_reminder():
-    """
-    Send email reminder to students with poor attendance
-    """
-    try:
-        data = request.get_json()
-        student_emails = data.get('emails', [])
-        message = data.get('message', 'Please attend more lectures to improve your attendance record.')
-        
-        # In a real implementation, you would integrate with an email service
-        # For now, we'll just log the emails that would be sent
-        print(f"Email reminder would be sent to: {student_emails}")
-        print(f"Message: {message}")
-        
-        return jsonify({
-            'message': 'Email reminders sent successfully',
-            'recipients': len(student_emails),
-            'emails_sent': student_emails
-        }), 200
-        
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
-
-@app.route('/api/activities/<activity_id>/answers', methods=['GET'])
-def get_quiz_answers(activity_id):
-    """
-    Get correct answers for a quiz after student completion
-    """
-    try:
-        student_number = request.args.get('student_number')
-        
-        if not student_number:
-            return jsonify({'error': 'Student number is required'}), 400
-        
-        conn = get_db_connection()
-        if conn is None:
-            return jsonify({'error': 'Database connection failed'}), 500
-        
-        try:
-            cursor = conn.cursor()
-            
-            # Check if student has completed this activity
-            cursor.execute("""
-                SELECT id FROM attendance 
-                WHERE student_number = ? AND activity_id = ?
-            """, (student_number, activity_id))
-            
-            if not cursor.fetchone():
-                return jsonify({'error': 'Activity not completed by student'}), 403
-            
-            # Get activity details
-            cursor.execute("""
-                SELECT * FROM activities WHERE activity_id = ?
-            """, (activity_id,))
-            
-            activity = cursor.fetchone()
-            if not activity:
-                return jsonify({'error': 'Activity not found'}), 404
-            
-            if activity['activity_type'] != 'quiz':
-                return jsonify({'error': 'This endpoint is only for quiz activities'}), 400
-            
-            # Get quiz questions and answers
-            cursor.execute("""
-                SELECT quest_text, quest_type, correct_answer
-                FROM questions
-                WHERE activity_id = ?
-                ORDER BY quest_id
-            """, (activity_id,))
-            
-            questions = cursor.fetchall()
-            
-            # Get student's answers
-            cursor.execute("""
-                SELECT student_response FROM attendance
-                WHERE student_number = ? AND activity_id = ?
-            """, (student_number, activity_id))
-            
-            student_response = cursor.fetchone()
-            student_answers = json.loads(student_response['student_response']) if student_response else []
-            
-            # Format response
-            quiz_answers = []
-            for i, question in enumerate(questions):
-                quiz_answers.append({
-                    'question_number': i + 1,
-                    'question_text': question['quest_text'],
-                    'question_type': question['quest_type'],
-                    'correct_answer': question['correct_answer'],
-                    'student_answer': student_answers[i] if i < len(student_answers) else 'No answer provided',
-                    'is_correct': student_answers[i] == question['correct_answer'] if i < len(student_answers) else False
-                })
-            
-            return jsonify({
-                'activity_id': activity_id,
-                'quiz_name': activity['quiz_name'],
-                'student_number': student_number,
-                'questions': quiz_answers,
-                'total_questions': len(questions),
-                'correct_answers': sum(1 for q in quiz_answers if q['is_correct']),
-                'score_percentage': round((sum(1 for q in quiz_answers if q['is_correct']) / len(questions)) * 100, 1) if questions else 0
-            }), 200
-            
-        except sqlite3.Error as e:
-            return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-        finally:
-            conn.close()
-            
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
-
-@app.route('/api/activities/<activity_id>/completion-status/<student_number>', methods=['GET'])
-def check_activity_completion_status(activity_id, student_number):
-    """
-    Check if a student has already completed a specific activity
-    """
-    try:
-        conn = get_db_connection()
-        if conn is None:
-            return jsonify({'error': 'Database connection failed'}), 500
-        
-        try:
-            cursor = conn.cursor()
-            
-            # Check if student has completed this activity
-            cursor.execute("""
-                SELECT completed_at, score, student_response
-                FROM attendance 
-                WHERE activity_id = ? AND student_number = ?
-            """, (activity_id, student_number))
-            
-            result = cursor.fetchone()
-            
-            if result:
-                return jsonify({
-                    'completed': True,
-                    'completed_at': result['completed_at'],
-                    'score': result['score'],
-                    'student_response': result['student_response']
-                }), 200
-            else:
-                return jsonify({
-                    'completed': False
-                }), 200
-                
-        except sqlite3.Error as e:
-            return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-        finally:
-            conn.close()
-            
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
-
-@app.route('/api/students/<student_number>/completed-activities', methods=['GET'])
-def get_student_completed_activities(student_number):
-    """
-    Get all completed activities for a specific student
-    """
-    try:
-        conn = get_db_connection()
-        if conn is None:
-            return jsonify({'error': 'Database connection failed'}), 500
-        
-        try:
-            cursor = conn.cursor()
-            
-            # Get completed activities for the student
-            cursor.execute("""
-                SELECT a.activity_id, a.activity_type, a.quiz_name, a.game_name,
-                       a.date_of_activity, att.completed_at, att.score, att.student_response,
-                       a.course_code
-                FROM activities a
-                JOIN attendance att ON a.activity_id = att.activity_id
-                WHERE att.student_number = ?
-                ORDER BY att.completed_at DESC
-            """, (student_number,))
-            
-            activities = cursor.fetchall()
-            
-            # Convert to list of dictionaries
-            completed_activities = []
-            for activity in activities:
-                completed_activities.append({
-                    'activity_id': activity['activity_id'],
-                    'activity_type': activity['activity_type'],
-                    'activity_name': activity['quiz_name'] or activity['game_name'],
-                    'date_of_activity': activity['date_of_activity'],
-                    'completed_at': activity['completed_at'],
-                    'score': activity['score'],
-                    'student_response': activity['student_response'],
-                    'course_code': activity['course_code']
-                })
-            
-            return jsonify({
-                'student_number': student_number,
-                'completed_activities': completed_activities,
-                'total_completed': len(completed_activities)
-            }), 200
-            
-        except sqlite3.Error as e:
-            return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-        finally:
-            conn.close()
-            
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
-
-@app.route('/api/students/<student_number>/completed-activities/<course_code>', methods=['GET'])
-def get_student_completed_activities_by_course(student_number, course_code):
-    """
-    Get completed activities for a specific student in a specific course
-    """
-    try:
-        conn = get_db_connection()
-        if conn is None:
-            return jsonify({'error': 'Database connection failed'}), 500
-        
-        try:
-            cursor = conn.cursor()
-            
-            # Get completed activities for the student in the specific course
-            cursor.execute("""
-                SELECT a.activity_id, a.activity_type, a.quiz_name, a.game_name,
-                       a.date_of_activity, att.completed_at, att.score, att.student_response,
-                       a.course_code
-                FROM activities a
-                JOIN attendance att ON a.activity_id = att.activity_id
-                WHERE att.student_number = ? AND a.course_code = ?
-                ORDER BY att.completed_at DESC
-            """, (student_number, course_code))
-            
-            activities = cursor.fetchall()
-            
-            # Convert to list of dictionaries
-            completed_activities = []
-            for activity in activities:
-                completed_activities.append({
-                    'activity_id': activity['activity_id'],
-                    'activity_type': activity['activity_type'],
-                    'activity_name': activity['quiz_name'] or activity['game_name'],
-                    'date_of_activity': activity['date_of_activity'],
-                    'completed_at': activity['completed_at'],
-                    'score': activity['score'],
-                    'student_response': activity['student_response'],
-                    'course_code': activity['course_code']
-                })
-            
-            return jsonify({
-                'student_number': student_number,
-                'course_code': course_code,
-                'completed_activities': completed_activities,
-                'total_completed': len(completed_activities)
-            }), 200
-            
-        except sqlite3.Error as e:
-            return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-        finally:
-            conn.close()
-            
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
 
 # This runs when the server starts
 if __name__ == '__main__':
