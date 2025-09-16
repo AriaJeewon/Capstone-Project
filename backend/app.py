@@ -33,7 +33,7 @@ def get_db_connection():
     Think of it as opening the door to your filing cabinet
     """
     # Path to your database file
-    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'course_engagement.db')
+    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'ces.db')
     
     try:
         conn = sqlite3.connect(db_path)
