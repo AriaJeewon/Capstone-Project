@@ -128,7 +128,23 @@
   margin-top: 50px;
 }
 
+.attendance-calendar-section {
+  margin-top: 30px;
+  padding: 20px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
 
+.attendance-calendar-section h3 {
+  color: #344776;
+  margin-bottom: 10px;
+}
+
+.attendance-calendar-section p {
+  color: #666;
+  margin-bottom: 20px;
+}
 
 /* Responsive Design */
 @media (max-width: 768px) {

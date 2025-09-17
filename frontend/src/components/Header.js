@@ -17,7 +17,7 @@ import './Header.css';
 
 function Header({ currentPage, onNavigate, showUserInfo }) {
   // Get current user information from authentication context
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   
   // Handle logo click to navigate to dashboard (only when logged in)
   const handleLogoClick = () => {
@@ -58,10 +58,17 @@ function Header({ currentPage, onNavigate, showUserInfo }) {
           </div>
         )*/}
         
-        {/* Right: User Greeting (only when logged in) */}
+        {/* Right: User Greeting and Logout (only when logged in) */}
         {showUserInfo && user && (
           <div className="user-greeting">
-            Welcome back, {user.username}!
+            <span>Welcome back, {user.username}!</span>
+            <button
+              className="logout-button"
+              onClick={logout}
+              aria-label="Log out"
+            >
+              Logout
+            </button>
           </div>
         )}
       </div>

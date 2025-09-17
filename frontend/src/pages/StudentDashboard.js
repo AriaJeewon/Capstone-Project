@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import CourseCard from '../components/CourseCard';
+import AttendanceCalendar from '../components/AttendanceCalendar';
 import './StudentDashboard.css';
 
 function StudentDashboard({ onNavigate }) {
@@ -126,18 +127,24 @@ function StudentDashboard({ onNavigate }) {
             </div>
 
             <div className="stat-card">
-              <h4>🏆 Class Rank</h4>
-              <p className="stat-number">#3</p>
-              <p>out of 25 students</p>
-            </div>
-
-            <div className="stat-card">
               <h4>🎖️ Badges Earned</h4>
               <p className="stat-number">3</p>
               <p>achievements unlocked</p>
             </div>
           </div>
         </div>
+
+        {/* Attendance Calendar */}
+        {courses.length > 0 && (
+          <div className="attendance-calendar-section">
+            <h3>📅 My Attendance Calendar</h3>
+            <p>Track your daily attendance for {courses[0]?.course_code || 'your courses'}</p>
+            <AttendanceCalendar 
+              studentNumber={user.student_number} 
+              courseCode={courses[0]?.course_code || 'CS101'} 
+            />
+          </div>
+        )}
       </div>
     </div>
   );

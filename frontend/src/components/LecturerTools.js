@@ -3,7 +3,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import './LecturerTools.css';
 
-function LecturerTools({ courseCode }) {
+function LecturerTools({ courseCode, showManageMode = false }) {
   const { user } = useAuth();
   const [activities, setActivities] = useState([]);
   const [selectedCourse, setSelectedCourse] = useState(courseCode);
@@ -12,6 +12,17 @@ function LecturerTools({ courseCode }) {
   const [creating, setCreating] = useState(false);
   const [activityType, setActivityType] = useState('quiz');
   const [activityName, setActivityName] = useState('');
+  const [activityDate, setActivityDate] = useState('');
+  
+  // Edit modal state
+  const [editingActivity, setEditingActivity] = useState(null);
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    date_of_activity: '',
+    questions: [],
+    word: ''
+  });
+  const [editLoading, setEditLoading] = useState(false);
   
   // Quiz-specific state
   const [questions, setQuestions] = useState([
@@ -44,9 +55,115 @@ function LecturerTools({ courseCode }) {
   const resetCreateForm = () => {
     setActivityName('');
     setActivityType('quiz');
+    setActivityDate('');
     setQuestions([{ text: '', type: 'multiple_choice', answer: '', options: ['', '', '', ''] }]);
     setWordleWord('');
     setCreationResult(null);
+  };
+
+  const openEditModal = async (activity) => {
+    setEditLoading(true);
+    try {
+      const response = await axios.get(`http://localhost:5000/api/activities/${activity.activity_id}/details`);
+      const data = response.data;
+      
+      setEditFormData({
+        name: data.name || '',
+        date_of_activity: data.date_of_activity || '',
+        questions: data.questions || [],
+        word: data.word || ''
+      });
+      setEditingActivity(activity);
+    } catch (error) {
+      console.error('Error fetching activity details:', error);
+      alert('Failed to load activity details');
+    }
+    setEditLoading(false);
+  };
+
+  const closeEditModal = () => {
+    setEditingActivity(null);
+    setEditFormData({
+      name: '',
+      date_of_activity: '',
+      questions: [],
+      word: ''
+    });
+  };
+
+  const handleEditQuestionChange = (idx, field, value) => {
+    setEditFormData(prev => ({
+      ...prev,
+      questions: prev.questions.map((question, i) => {
+        if (i === idx) {
+          if (field === 'options') {
+            return { ...question, [field]: value };
+          } else if (field.startsWith('option_')) {
+            const optionIndex = parseInt(field.split('_')[1]);
+            const newOptions = [...question.options];
+            newOptions[optionIndex] = value;
+            return { ...question, options: newOptions };
+          } else {
+            return { ...question, [field]: value };
+          }
+        }
+        return question;
+      })
+    }));
+  };
+
+  const addEditQuestion = () => {
+    setEditFormData(prev => ({
+      ...prev,
+      questions: [...prev.questions, { text: '', type: 'multiple_choice', answer: '', options: ['', '', '', ''] }]
+    }));
+  };
+
+  const removeEditQuestion = (idx) => {
+    if (editFormData.questions.length > 1) {
+      setEditFormData(prev => ({
+        ...prev,
+        questions: prev.questions.filter((_, i) => i !== idx)
+      }));
+    }
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!editingActivity) return;
+    
+    setEditLoading(true);
+    try {
+      const payload = {
+        name: editFormData.name.trim(),
+        date_of_activity: editFormData.date_of_activity
+      };
+
+      if (editingActivity.activity_type === 'quiz') {
+        const validQuestions = editFormData.questions.filter(q => 
+          q.text.trim() && q.answer.trim() && (q.type === 'text' || q.options.every(opt => opt.trim()))
+        );
+        
+        payload.questions = validQuestions;
+        payload.number_of_questions = validQuestions.length;
+      } else if (editingActivity.activity_type === 'game') {
+        payload.word = editFormData.word.trim().toLowerCase();
+      }
+
+      await axios.put(`http://localhost:5000/api/activities/${editingActivity.activity_id}`, payload);
+      
+      // Refresh activities list
+      await fetchActivities();
+      closeEditModal();
+      alert('Activity updated successfully!');
+      
+    } catch (error) {
+      console.error('Error updating activity:', error);
+      const errorMessage = error.response?.data?.error || 'Failed to update activity';
+      alert(`Error: ${errorMessage}`);
+    }
+    setEditLoading(false);
   };
 
   const handleAddQuestion = () => {
@@ -85,13 +202,11 @@ function LecturerTools({ courseCode }) {
 
     if (activityType === 'quiz') {
       const validQuestions = questions.filter(q => 
-        q.text.trim() && 
-        q.options.every(opt => opt.trim()) && 
-        q.answer.trim()
+        q.text.trim() && q.answer.trim() && (q.type === 'text' || q.options.every(opt => opt.trim()))
       );
       
       if (validQuestions.length === 0) {
-        setCreationResult({ error: 'At least one complete question (with text, all options, and correct answer) is required' });
+        setCreationResult({ error: 'At least one complete question is required. For MC: fill all options; For text: only answer is required.' });
         return false;
       }
     } else if (activityType === 'wordle') {
@@ -134,24 +249,23 @@ function LecturerTools({ courseCode }) {
         course_code: selectedCourse,
         activity_type: activityType,
         name: activityName.trim(),
+        date_of_activity: activityDate,
       };
 
       if (activityType === 'quiz') {
         // Filter out incomplete questions and format them properly
         const validQuestions = questions.filter(q => 
-          q.text.trim() && 
-          q.options.every(opt => opt.trim()) && 
-          q.answer.trim()
+          q.text.trim() && q.answer.trim() && (q.type === 'text' || q.options.every(opt => opt.trim()))
         ).map(q => ({
           text: q.text.trim(),
           type: q.type,
           answer: q.answer.trim(),
-          options: q.options.map(opt => opt.trim())
+          options: (q.type === 'text' ? [] : q.options.map(opt => opt.trim()))
         }));
 
         payload.questions = validQuestions;
         payload.number_of_questions = validQuestions.length;
-      } else if (activityType === 'wordle') {
+      } else if (activityType === 'game') {
         payload.word = wordleWord.trim().toLowerCase();
       }
 
@@ -180,11 +294,106 @@ function LecturerTools({ courseCode }) {
     }
   };
 
+  const handleEditActivity = async (activityId) => {
+    try {
+      setEditLoading(true);
+      const response = await axios.get(`http://localhost:5000/api/activities/${activityId}/details`);
+      const activityData = response.data;
+      
+      setEditFormData({
+        name: activityData.name,
+        date_of_activity: activityData.date_of_activity,
+        questions: activityData.questions || [],
+        word: activityData.word || ''
+      });
+      
+      // Set the full activity object for the modal
+      setEditingActivity({
+        activity_id: activityId,
+        activity_type: activityData.activity_type
+      });
+    } catch (error) {
+      console.error('Failed to load activity details:', error);
+      alert('Failed to load activity details. Please try again.');
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const handleReopenActivity = async (activityId) => {
+    if (!window.confirm('Are you sure you want to reopen this activity? This will delete all existing student submissions.')) {
+      return;
+    }
+    
+    try {
+      await axios.post(`http://localhost:5000/api/activities/${activityId}/reopen`);
+      alert('Activity reopened successfully. All previous submissions have been deleted.');
+      // Refresh the activities list
+      fetchActivities();
+    } catch (error) {
+      console.error('Failed to reopen activity:', error);
+      alert('Failed to reopen activity. Please try again.');
+    }
+  };
+
+  if (showManageMode) {
+    return (
+      <div className="lecturer-tools-container">
+        <div className="tools-header">
+          <h2>📋 Manage Activities</h2>
+          <p>View, edit, and manage activities for {selectedCourse}</p>
+        </div>
+
+        <div className="activities-list">
+          <h3>Existing Activities</h3>
+          {activities.length === 0 ? (
+            <p>No activities found for this course.</p>
+          ) : (
+            <div className="activities-grid">
+              {activities.map(activity => (
+                <div key={activity.activity_id} className="activity-card">
+                  <div className="activity-header">
+                    <h4>{activity.name}</h4>
+                    <span className={`activity-type ${activity.activity_type}`}>
+                      {activity.activity_type === 'quiz' ? '📝 Quiz' : '🎮 Unscramble'}
+                    </span>
+                  </div>
+                  <div className="activity-details">
+                    <p><strong>Date:</strong> {new Date(activity.date_of_activity).toLocaleDateString()}</p>
+                    <p><strong>Created:</strong> {new Date(activity.created_at).toLocaleDateString()}</p>
+                    {activity.activity_type === 'quiz' && (
+                      <p><strong>Questions:</strong> {activity.number_of_questions || 0}</p>
+                    )}
+                  </div>
+                  <div className="activity-actions">
+                    <button 
+                      className="edit-btn"
+                      onClick={() => handleEditActivity(activity.activity_id)}
+                      disabled={editLoading}
+                    >
+                      ✏️ Edit
+                    </button>
+                    <button 
+                      className="reopen-btn"
+                      onClick={() => handleReopenActivity(activity.activity_id)}
+                    >
+                      🔄 Reopen
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="lecturer-tools-container">
       <div className="tools-header">
         <h2>🎯 Create Activities</h2>
-        <p>Create quiz and wordle activities for {selectedCourse}</p>
+        <p>Create quiz and unscramble word activities for {selectedCourse}</p>
       </div>
 
       <div className="tools-action-buttons">
@@ -216,7 +425,7 @@ function LecturerTools({ courseCode }) {
                 required
               >
                 <option value="quiz">Quiz</option>
-                <option value="wordle">Wordle Game</option>
+                <option value="game">Unscramble Game</option>
               </select>
             </div>
 
@@ -230,6 +439,18 @@ function LecturerTools({ courseCode }) {
                 placeholder={`Enter ${activityType} name`}
                 required
               />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="activityDate">Activity Date *</label>
+              <input
+                id="activityDate"
+                type="date"
+                value={activityDate}
+                onChange={(e) => setActivityDate(e.target.value)}
+                required
+              />
+              <small className="form-help">Closes automatically at midnight on the selected date.</small>
             </div>
 
             {activityType === 'quiz' && (
@@ -254,6 +475,17 @@ function LecturerTools({ courseCode }) {
                     </div>
 
                     <div className="form-group">
+                      <label>Question Type</label>
+                      <select
+                        value={question.type}
+                        onChange={(e) => handleQuestionChange(idx, 'type', e.target.value)}
+                      >
+                        <option value="multiple_choice">Multiple Choice</option>
+                        <option value="text">Text</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group">
                       <label>Question Text</label>
                       <input
                         type="text"
@@ -263,19 +495,21 @@ function LecturerTools({ courseCode }) {
                       />
                     </div>
 
-                    <div className="form-group">
-                      <label>Answer Options</label>
-                      {question.options.map((option, optIdx) => (
-                        <input
-                          key={optIdx}
-                          type="text"
-                          placeholder={`Option ${optIdx + 1}`}
-                          value={option}
-                          onChange={(e) => handleQuestionChange(idx, `option_${optIdx}`, e.target.value)}
-                          style={{ marginBottom: '8px' }}
-                        />
-                      ))}
-                    </div>
+                    {question.type === 'multiple_choice' && (
+                      <div className="form-group">
+                        <label>Answer Options</label>
+                        {question.options.map((option, optIdx) => (
+                          <input
+                            key={optIdx}
+                            type="text"
+                            placeholder={`Option ${optIdx + 1}`}
+                            value={option}
+                            onChange={(e) => handleQuestionChange(idx, `option_${optIdx}`, e.target.value)}
+                            style={{ marginBottom: '8px' }}
+                          />
+                        ))}
+                      </div>
+                    )}
 
                     <div className="form-group">
                       <label>Correct Answer</label>
@@ -299,12 +533,12 @@ function LecturerTools({ courseCode }) {
               </div>
             )}
 
-            {activityType === 'wordle' && (
+            {activityType === 'game' && (
               <div className="wordle-section">
-                <h4>Wordle Configuration</h4>
+                <h4>Unscramble Configuration</h4>
                 <p className="info-note">
-                  Create a Wordle game where students guess the target word. 
-                  They get the same number of attempts as letters in the word.
+                  Create an Unscramble game where students must unscramble a target word. 
+                  Students get 3 attempts to solve it.
                 </p>
                 
                 <div className="form-group">
@@ -314,12 +548,12 @@ function LecturerTools({ courseCode }) {
                     type="text"
                     value={wordleWord}
                     onChange={(e) => setWordleWord(e.target.value.replace(/[^a-zA-Z]/g, ''))}
-                    placeholder="Enter the word students must guess (3-15 letters)"
+                    placeholder="Enter the word students must unscramble (3-15 letters)"
                     maxLength="15"
                     style={{ textTransform: 'uppercase' }}
                   />
                   <small className="form-help">
-                    Word length: {wordleWord.length} letters | Students get {wordleWord.length} guesses
+                    Word length: {wordleWord.length} letters | Attempts: 3
                   </small>
                 </div>
               </div>
@@ -330,7 +564,7 @@ function LecturerTools({ courseCode }) {
                 type="submit"
                 disabled={!selectedCourse || creating}
               >
-                {creating ? '⏳ Creating...' : `✨ Create ${activityType === 'quiz' ? 'Quiz' : 'Wordle Game'}`}
+                {creating ? '⏳ Creating...' : `✨ Create ${activityType === 'quiz' ? 'Quiz' : 'Unscramble Game'}`}
               </button>
               <button
                 type="button"
@@ -381,6 +615,7 @@ function LecturerTools({ courseCode }) {
                     <th>Type</th>
                     <th>Password</th>
                     <th>Details</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -399,7 +634,7 @@ function LecturerTools({ courseCode }) {
                           borderRadius: '4px',
                           fontSize: '12px'
                         }}>
-                          {activity.activity_type === 'quiz' ? '📝 Quiz' : '🎮 Wordle'}
+                          {activity.activity_type === 'quiz' ? '📝 Quiz' : '🎮 Unscramble'}
                         </span>
                       </td>
                       <td>
@@ -417,6 +652,28 @@ function LecturerTools({ courseCode }) {
                         {activity.activity_type === 'quiz' 
                           ? `${activity.questions?.length || 0} questions`
                           : `Word: ${activity.word?.toUpperCase() || 'N/A'} (${activity.word?.length || 0} letters)`}
+                        <br />
+                        <small style={{ color: '#666' }}>
+                          Date: {activity.date_of_activity || 'N/A'}
+                        </small>
+                      </td>
+                      <td>
+                        <button
+                          style={{ marginRight: 8 }}
+                          onClick={() => openEditModal(activity)}
+                        >Edit</button>
+                        <button
+                          onClick={async () => {
+                            if (!window.confirm('Reopen this activity? All student submissions will be deleted.')) return;
+                            try {
+                              await axios.post(`http://localhost:5000/api/activities/${activity.activity_id}/reopen`);
+                              await fetchActivities();
+                              alert('Activity reopened. All submissions cleared.');
+                            } catch (e) {
+                              alert('Failed to reopen activity');
+                            }
+                          }}
+                        >Reopen</button>
                       </td>
                     </tr>
                   ))}
@@ -424,6 +681,214 @@ function LecturerTools({ courseCode }) {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Edit Activity Modal */}
+      {editingActivity && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '8px',
+            padding: '20px',
+            maxWidth: '800px',
+            width: '90%',
+            maxHeight: '90vh',
+            overflow: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, color: '#344776' }}>
+                Edit {editingActivity.activity_type === 'quiz' ? 'Quiz' : 'Unscramble Game'}
+              </h3>
+              <button 
+                onClick={closeEditModal}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  color: '#666'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            {editLoading ? (
+              <div style={{ textAlign: 'center', padding: '40px' }}>
+                <div style={{
+                  border: '4px solid #f3f3f3',
+                  borderTop: '4px solid #ff5050',
+                  borderRadius: '50%',
+                  width: '40px',
+                  height: '40px',
+                  animation: 'spin 1s linear infinite',
+                  margin: '0 auto'
+                }}></div>
+                <p>Loading activity details...</p>
+              </div>
+            ) : (
+              <form onSubmit={handleEditSubmit}>
+                <div className="form-group">
+                  <label htmlFor="editActivityName">Activity Name *</label>
+                  <input
+                    id="editActivityName"
+                    type="text"
+                    value={editFormData.name}
+                    onChange={(e) => setEditFormData(prev => ({ ...prev, name: e.target.value }))}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="editActivityDate">Activity Date *</label>
+                  <input
+                    id="editActivityDate"
+                    type="date"
+                    value={editFormData.date_of_activity}
+                    onChange={(e) => setEditFormData(prev => ({ ...prev, date_of_activity: e.target.value }))}
+                    required
+                  />
+                  <small className="form-help">Closes automatically at midnight on the selected date.</small>
+                </div>
+
+                {editingActivity.activity_type === 'quiz' && (
+                  <div className="quiz-questions">
+                    <h4>Questions</h4>
+                    <p className="info-note">Edit questions for your quiz. Question text, all options, and correct answer are required.</p>
+                    
+                    {editFormData.questions.map((question, idx) => (
+                      <div key={idx} className="question-container">
+                        <div className="question-header">
+                          <h5>Question {idx + 1}</h5>
+                          {editFormData.questions.length > 1 && (
+                            <button
+                              type="button"
+                              className="remove-btn"
+                              onClick={() => removeEditQuestion(idx)}
+                              title="Remove question"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="form-group">
+                          <label>Question Type</label>
+                          <select
+                            value={question.type}
+                            onChange={(e) => handleEditQuestionChange(idx, 'type', e.target.value)}
+                          >
+                            <option value="multiple_choice">Multiple Choice</option>
+                            <option value="text">Text</option>
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label>Question Text</label>
+                          <input
+                            type="text"
+                            placeholder="Enter question text"
+                            value={question.text}
+                            onChange={(e) => handleEditQuestionChange(idx, 'text', e.target.value)}
+                          />
+                        </div>
+
+                        {question.type === 'multiple_choice' && (
+                          <div className="form-group">
+                            <label>Answer Options</label>
+                            {question.options.map((option, optIdx) => (
+                              <input
+                                key={optIdx}
+                                type="text"
+                                placeholder={`Option ${optIdx + 1}`}
+                                value={option}
+                                onChange={(e) => handleEditQuestionChange(idx, `option_${optIdx}`, e.target.value)}
+                                style={{ marginBottom: '8px' }}
+                              />
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="form-group">
+                          <label>Correct Answer</label>
+                          <input
+                            type="text"
+                            placeholder="Enter the correct answer exactly as it appears in options"
+                            value={question.answer}
+                            onChange={(e) => handleEditQuestionChange(idx, 'answer', e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    
+                    <button
+                      type="button"
+                      className="add-question-btn"
+                      onClick={addEditQuestion}
+                    >
+                      + Add Question
+                    </button>
+                  </div>
+                )}
+
+                {editingActivity.activity_type === 'game' && (
+                  <div className="wordle-section">
+                    <h4>Unscramble Configuration</h4>
+                    <p className="info-note">
+                      Edit the unscramble game word. Students get 3 attempts to solve it.
+                    </p>
+                    
+                    <div className="form-group">
+                      <label htmlFor="editWordleWord">Target Word *</label>
+                      <input
+                        id="editWordleWord"
+                        type="text"
+                        value={editFormData.word}
+                        onChange={(e) => setEditFormData(prev => ({ 
+                          ...prev, 
+                          word: e.target.value.replace(/[^a-zA-Z]/g, '') 
+                        }))}
+                        placeholder="Enter the word students must unscramble (3-15 letters)"
+                        maxLength="15"
+                        style={{ textTransform: 'uppercase' }}
+                      />
+                      <small className="form-help">
+                        Word length: {editFormData.word.length} letters | Attempts: 3
+                      </small>
+                    </div>
+                  </div>
+                )}
+
+                <div className="form-actions">
+                  <button
+                    type="submit"
+                    disabled={editLoading}
+                  >
+                    {editLoading ? '⏳ Updating...' : '✨ Update Activity'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeEditModal}
+                    disabled={editLoading}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
     </div>

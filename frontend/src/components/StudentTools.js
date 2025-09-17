@@ -16,13 +16,16 @@ function StudentTools({ courseCode }) {
   // Quiz state
   const [quizAnswers, setQuizAnswers] = useState([]);
   
-  // Wordle state
-  const [wordleAttempts, setWordleAttempts] = useState([]);
-  const [currentWordleGuess, setCurrentWordleGuess] = useState('');
-  const [wordleFeedback, setWordleFeedback] = useState([]);
-  const [wordleCompleted, setWordleCompleted] = useState(false);
+  // Unscramble state (replaces Wordle)
+  const [unscrambleAttempts, setUnscrambleAttempts] = useState([]);
+  const [currentUnscrambleGuess, setCurrentUnscrambleGuess] = useState('');
+  const [scrambledWord, setScrambledWord] = useState('');
+  const [unscrambleCompleted, setUnscrambleCompleted] = useState(false);
   
   const [completedActivities, setCompletedActivities] = useState(new Set());
+  const [completionStatus, setCompletionStatus] = useState({});
+  const [showQuizAnswers, setShowQuizAnswers] = useState(false);
+  const [quizAnswersData, setQuizAnswersData] = useState(null);
 
   useEffect(() => {
     if (courseCode) {
@@ -30,6 +33,28 @@ function StudentTools({ courseCode }) {
       fetchCompletedActivities();
     }
   }, [courseCode]);
+
+  // Check completion status for each activity when list/user changes
+  useEffect(() => {
+    if (activities.length > 0 && user?.student_number) {
+      checkAllCompletionStatus();
+    }
+  }, [activities, user?.student_number]);
+
+  const checkAllCompletionStatus = async () => {
+    const statusMap = {};
+    for (const activity of activities) {
+      try {
+        const response = await axios.get(
+          `http://localhost:5000/api/activities/${activity.activity_id}/completion-status/${user.student_number}`
+        );
+        statusMap[activity.activity_id] = response.data;
+      } catch (error) {
+        statusMap[activity.activity_id] = { completed: false };
+      }
+    }
+    setCompletionStatus(statusMap);
+  };
 
   useEffect(() => {
     let interval = null;
@@ -77,8 +102,9 @@ function StudentTools({ courseCode }) {
       return;
     }
 
-    // Check if activity is already completed
-    if (completedActivities.has(selectedActivity.activity_id)) {
+    // Check if activity is already completed (server truth)
+    const status = completionStatus[selectedActivity.activity_id] || { completed: false };
+    if (status.completed) {
       setSubmissionStatus('This activity has already been completed.');
       return;
     }
@@ -99,9 +125,17 @@ function StudentTools({ courseCode }) {
     setTimeRemaining(240);
     setSubmissionStatus('Activity started! You have 4 minutes to complete it.');
     
-    // Initialize answers array for quiz
+    // Initialize state for activity
     if (selectedActivity.activity_type === 'quiz') {
       setQuizAnswers(new Array(selectedActivity.questions?.length || 0).fill(''));
+    } else if (selectedActivity.activity_type === 'game') {
+      // Prepare scrambled word and reset attempts for 3-try unscramble
+      const target = (selectedActivity.word || '').toLowerCase();
+      const scrambled = target.split('').sort(() => Math.random() - 0.5).join('');
+      setScrambledWord(scrambled);
+      setUnscrambleAttempts([]);
+      setUnscrambleCompleted(false);
+      setCurrentUnscrambleGuess('');
     }
   };
 
@@ -117,65 +151,43 @@ function StudentTools({ courseCode }) {
     setQuizAnswers(newAnswers);
   };
 
-  const handleWordleGuess = () => {
+  const handleUnscrambleGuess = () => {
     if (!selectedActivity || !selectedActivity.word) {
-      setSubmissionStatus('Error: Wordle word not found');
+      setSubmissionStatus('Error: Target word not found');
       return;
     }
-
-    const wordLength = selectedActivity.word.length;
-    const maxAttempts = wordLength;
-    
-    if (currentWordleGuess.length !== wordLength) {
-      setSubmissionStatus(`Please enter a ${wordLength}-letter word`);
-      return;
-    }
-
-    if (!/^[a-zA-Z]+$/.test(currentWordleGuess)) {
+    if (!/^[a-zA-Z]+$/.test(currentUnscrambleGuess)) {
       setSubmissionStatus('Please use only letters');
       return;
     }
+    const target = selectedActivity.word.toLowerCase();
+    const guess = currentUnscrambleGuess.toLowerCase();
+    const newAttempts = [...unscrambleAttempts, guess];
+    setUnscrambleAttempts(newAttempts);
+    setCurrentUnscrambleGuess('');
 
-    const newAttempts = [...wordleAttempts, currentWordleGuess.toLowerCase()];
-    setWordleAttempts(newAttempts);
-    
-    const feedback = calculateWordleFeedback(currentWordleGuess.toLowerCase(), selectedActivity.word);
-    setWordleFeedback([...wordleFeedback, feedback]);
-    
-    setCurrentWordleGuess('');
-    
-    // Check if they got the correct answer
-    if (currentWordleGuess.toLowerCase() === selectedActivity.word.toLowerCase()) {
-      setSubmissionStatus('Congratulations! You found the word!');
-      setWordleCompleted(true);
+    if (guess === target) {
+      setSubmissionStatus('🎉 Correct!');
+      setUnscrambleCompleted(true);
       setTimerActive(false);
-    } else if (newAttempts.length >= maxAttempts) {
-      setSubmissionStatus(`Game over! The word was: ${selectedActivity.word.toUpperCase()}`);
-      setWordleCompleted(true);
+    } else if (newAttempts.length >= 3) {
+      setSubmissionStatus(`❌ Out of attempts. The word was: ${target.toUpperCase()}`);
+      setUnscrambleCompleted(true);
       setTimerActive(false);
+    } else {
+      setSubmissionStatus(`Incorrect. Attempts left: ${3 - newAttempts.length}`);
     }
-  };
-
-  const calculateWordleFeedback = (guess, targetWord) => {
-    const feedback = [];
-    const target = targetWord.toLowerCase();
-    const wordLength = target.length;
-    
-    for (let i = 0; i < wordLength; i++) {
-      if (guess[i] === target[i]) {
-        feedback.push('correct');
-      } else if (target.includes(guess[i])) {
-        feedback.push('present');
-      } else {
-        feedback.push('absent');
-      }
-    }
-    
-    return feedback;
   };
 
   const handleSubmitActivity = async () => {
     try {
+      // Double-check completion before submitting
+      const status = completionStatus[selectedActivity.activity_id] || { completed: false };
+      if (status.completed) {
+        setSubmissionStatus('This activity has already been completed.');
+        return;
+      }
+
       const submission = {
         student_number: user.student_number,
         activity_id: selectedActivity.activity_id
@@ -184,7 +196,7 @@ function StudentTools({ courseCode }) {
       if (selectedActivity.activity_type === 'quiz') {
         submission.answers = quizAnswers;
       } else if (selectedActivity.activity_type === 'game') {
-        submission.wordle_attempts = wordleAttempts;
+        submission.wordle_attempts = unscrambleAttempts; // reuse backend field
       }
 
       console.log('Submitting activity with data:', submission);
@@ -193,12 +205,20 @@ function StudentTools({ courseCode }) {
       
       if (response.data.wordle_success !== undefined) {
         if (response.data.wordle_success) {
-          setSubmissionStatus(`Congratulations! You solved the Wordle in ${response.data.attempts_used} attempts!`);
+          setSubmissionStatus(`Congratulations! You solved the word in ${response.data.attempts_used} attempts!`);
         } else {
           setSubmissionStatus(`Game over! The correct word was: ${response.data.correct_word.toUpperCase()}`);
         }
       } else if (response.data.score !== undefined) {
         setSubmissionStatus(`Quiz submitted! Your score: ${response.data.score.toFixed(1)}%`);
+        // Immediately load and show answers after submission
+        try {
+          const ans = await axios.get(`http://localhost:5000/api/activities/${selectedActivity.activity_id}/answers?student_number=${user.student_number}`);
+          setQuizAnswersData(ans.data);
+          setShowQuizAnswers(true);
+        } catch (e) {
+          // ignore
+        }
       }
       
       // Add to completed activities
@@ -207,8 +227,10 @@ function StudentTools({ courseCode }) {
         newSet.add(selectedActivity.activity_id);
         return newSet;
       });
+      // Refresh server-side completion status
+      await checkAllCompletionStatus();
       
-      // Reset activity state
+      // Reset core state but keep answers panel available above in completed view
       resetActivity();
       
     } catch (error) {
@@ -226,19 +248,29 @@ function StudentTools({ courseCode }) {
     setTimerActive(false);
     setTimeRemaining(240);
     setQuizAnswers([]);
-    setWordleAttempts([]);
-    setWordleFeedback([]);
-    setCurrentWordleGuess('');
-    setWordleCompleted(false);
+    setUnscrambleAttempts([]);
+    setScrambledWord('');
+    setCurrentUnscrambleGuess('');
+    setUnscrambleCompleted(false);
+    setShowQuizAnswers(false);
+    setQuizAnswersData(null);
   };
 
   const handleActivitySelect = (activity) => {
-    if (completedActivities.has(activity.activity_id)) {
-      setSubmissionStatus('This activity has already been completed.');
-      return;
-    }
+    // Allow viewing details, but prevent starting if already completed
     setSelectedActivity(activity);
     setSubmissionStatus('');
+  };
+
+  const handleViewQuizAnswers = async () => {
+    if (!selectedActivity || selectedActivity.activity_type !== 'quiz') return;
+    try {
+      const response = await axios.get(`http://localhost:5000/api/activities/${selectedActivity.activity_id}/answers?student_number=${user.student_number}`);
+      setQuizAnswersData(response.data);
+      setShowQuizAnswers(true);
+    } catch (error) {
+      setSubmissionStatus('Error loading quiz answers. Make sure you have completed this quiz.');
+    }
   };
 
   const formatTime = (seconds) => {
@@ -266,7 +298,8 @@ function StudentTools({ courseCode }) {
           ) : (
             <div className="activities-grid">
               {activities.map(activity => {
-                const isCompleted = completedActivities.has(activity.activity_id);
+                const status = completionStatus[activity.activity_id] || { completed: completedActivities.has(activity.activity_id), score: undefined };
+                const isCompleted = status.completed;
                 const activityName = activity.activity_type === 'quiz' 
                   ? activity.quiz_name 
                   : activity.game_name;
@@ -275,22 +308,22 @@ function StudentTools({ courseCode }) {
                   <div 
                     key={activity.activity_id} 
                     className={`activity-card ${isCompleted ? 'completed' : ''}`}
-                    onClick={() => handleActivitySelect(activity)}
+                    onClick={() => !isCompleted && handleActivitySelect(activity)}
                     style={{ cursor: isCompleted ? 'not-allowed' : 'pointer' }}
                   >
                     <h4>{activityName}</h4>
                     <div className="activity-type">
-                      {activity.activity_type === 'quiz' ? '📝 Quiz' : '🎮 Wordle'}
+                      {activity.activity_type === 'quiz' ? '📝 Quiz' : '🔤 Unscramble'}
                     </div>
                     {activity.activity_type === 'quiz' && (
                       <p>{activity.questions?.length || 0} questions</p>
                     )}
                     {activity.activity_type === 'game' && activity.word && (
-                      <p>{activity.word.length} letter word</p>
+                      <p>Unscramble the word</p>
                     )}
                     {isCompleted && (
                       <div className="completion-badge">
-                        ✅ Completed
+                        ✅ Completed{typeof status.score === 'number' ? ` (${status.score}%)` : ''}
                       </div>
                     )}
                   </div>
@@ -308,11 +341,78 @@ function StudentTools({ courseCode }) {
                 : selectedActivity.game_name}
             </h3>
             <span className="activity-type-badge">
-              {selectedActivity.activity_type === 'quiz' ? '📝 Quiz' : '🎮 Wordle'}
+              {selectedActivity.activity_type === 'quiz' ? '📝 Quiz' : '🔤 Unscramble'}
             </span>
           </div>
           
-          {!activityStarted ? (
+          {(() => {
+            const status = completionStatus[selectedActivity.activity_id] || { completed: false };
+            if (status.completed) {
+              return (
+                <div className="activity-completed-message">
+                  <div className="completion-icon">✅</div>
+                  <h3>Activity Already Completed</h3>
+                  <p>You have already completed this activity.</p>
+                  <div className="completion-details">
+                    {typeof status.score === 'number' && <p><strong>Score:</strong> {status.score}%</p>}
+                    {status.completed_at && <p><strong>Completed:</strong> {new Date(status.completed_at).toLocaleString()}</p>}
+                  </div>
+                  {selectedActivity.activity_type === 'quiz' && (
+                    <button onClick={handleViewQuizAnswers} className="btn-secondary">
+                      {showQuizAnswers ? 'Hide Answers' : 'View Answers'}
+                    </button>
+                  )}
+                  {showQuizAnswers && quizAnswersData && (
+                    <div className="quiz-answers-content" style={{ marginTop: 16 }}>
+                      <div className="quiz-summary" style={{ backgroundColor: '#f8f9fa', padding: '12px', borderRadius: 8, border: '1px solid #dee2e6' }}>
+                        <h5>Quiz Summary</h5>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+                          <div style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#007bff' }}>{quizAnswersData.correct_answers}</div>
+                            <div style={{ fontSize: 12, color: '#666' }}>Correct</div>
+                          </div>
+                          <div style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#28a745' }}>{quizAnswersData.total_questions}</div>
+                            <div style={{ fontSize: 12, color: '#666' }}>Total Questions</div>
+                          </div>
+                          <div style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#ffc107' }}>{quizAnswersData.score_percentage}%</div>
+                            <div style={{ fontSize: 12, color: '#666' }}>Score</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="questions-answers">
+                        <h5>Question-by-Question Review</h5>
+                        {quizAnswersData.questions.map((q, index) => (
+                          <div key={index} className="question-answer" style={{ backgroundColor: q.is_correct ? '#d4edda' : '#f8d7da', border: `1px solid ${q.is_correct ? '#c3e6cb' : '#f5c6cb'}`, borderRadius: 8, padding: 12, marginBottom: 12 }}>
+                            <div style={{ marginBottom: 8 }}>
+                              <strong style={{ color: '#495057' }}>Question {q.question_number}: {q.question_text}</strong>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                              <div>
+                                <strong style={{ color: '#28a745' }}>✅ Correct Answer:</strong>
+                                <p style={{ margin: '4px 0', padding: 8, backgroundColor: 'white', borderRadius: 4 }}>{q.correct_answer}</p>
+                              </div>
+                              <div>
+                                <strong style={{ color: q.is_correct ? '#28a745' : '#dc3545' }}>{q.is_correct ? '✅' : '❌'} Your Answer:</strong>
+                                <p style={{ margin: '4px 0', padding: 8, backgroundColor: 'white', borderRadius: 4 }}>{q.student_answer || 'No answer provided'}</p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <button onClick={resetActivity} className="btn-secondary" style={{ marginTop: 12 }}>
+                    ← Back to Activities
+                  </button>
+                </div>
+              );
+            }
+            return null;
+          })()}
+
+          {!activityStarted && !(completionStatus[selectedActivity.activity_id]?.completed) ? (
             <div className="password-section">
               <div className="form-group">
                 <label htmlFor="password">Enter Activity Password:</label>
@@ -391,83 +491,37 @@ function StudentTools({ courseCode }) {
 
               {selectedActivity.activity_type === 'game' && selectedActivity.word && (
                 <div className="wordle-section">
-                  <h4>🎮 Wordle Game</h4>
+                  <h4>🔤 Unscramble the Word (3 attempts)</h4>
                   <div className="wordle-info">
-                    <p><strong>Word Length:</strong> {selectedActivity.word.length} letters</p>
-                    <p><strong>Guesses Allowed:</strong> {selectedActivity.word.length} attempts</p>
-                    <p><strong>Current Attempts:</strong> {wordleAttempts.length}/{selectedActivity.word.length}</p>
+                    <p><strong>Scrambled:</strong> <code style={{ fontSize: 18 }}>{scrambledWord.toUpperCase()}</code></p>
+                    <p><strong>Attempts:</strong> {unscrambleAttempts.length}/3</p>
                   </div>
-                  
-                  <div className="wordle-grid">
-                    {wordleAttempts.map((attempt, attemptIndex) => (
-                      <div key={attemptIndex} className="wordle-row">
-                        {attempt.split('').map((letter, letterIndex) => (
-                          <div 
-                            key={letterIndex} 
-                            className={`wordle-cell ${wordleFeedback[attemptIndex]?.[letterIndex] || ''}`}
-                          >
-                            {letter.toUpperCase()}
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                    
-                    {!wordleCompleted && wordleAttempts.length < selectedActivity.word.length && (
-                      <div className="wordle-row">
-                        {currentWordleGuess.split('').map((letter, index) => (
-                          <div key={index} className="wordle-cell current">
-                            {letter.toUpperCase()}
-                          </div>
-                        ))}
-                        {Array.from({length: selectedActivity.word.length - currentWordleGuess.length}).map((_, index) => (
-                          <div key={index + currentWordleGuess.length} className="wordle-cell empty"></div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  
-                  {!wordleCompleted && wordleAttempts.length < selectedActivity.word.length && (
+                  {!unscrambleCompleted && unscrambleAttempts.length < 3 && (
                     <div className="wordle-input">
                       <input
                         type="text"
-                        value={currentWordleGuess}
-                        onChange={(e) => setCurrentWordleGuess(e.target.value.slice(0, selectedActivity.word.length).toLowerCase())}
-                        placeholder={`Enter ${selectedActivity.word.length}-letter word`}
+                        value={currentUnscrambleGuess}
+                        onChange={(e) => setCurrentUnscrambleGuess(e.target.value.slice(0, selectedActivity.word.length))}
+                        placeholder={`Enter the word (${selectedActivity.word.length} letters)`}
                         maxLength={selectedActivity.word.length}
-                        onKeyPress={(e) => e.key === 'Enter' && handleWordleGuess()}
+                        onKeyPress={(e) => e.key === 'Enter' && handleUnscrambleGuess()}
                         style={{ textTransform: 'uppercase' }}
                       />
                       <button 
-                        onClick={handleWordleGuess} 
+                        onClick={handleUnscrambleGuess} 
                         className="btn-primary"
-                        disabled={currentWordleGuess.length !== selectedActivity.word.length}
+                        disabled={currentUnscrambleGuess.length !== selectedActivity.word.length}
                       >
                         🎯 Guess
                       </button>
                     </div>
                   )}
-                  
-                  <div className="wordle-legend">
-                    <div className="legend-item">
-                      <div className="legend-cell correct"></div>
-                      <span>Correct position</span>
-                    </div>
-                    <div className="legend-item">
-                      <div className="legend-cell present"></div>
-                      <span>Wrong position</span>
-                    </div>
-                    <div className="legend-item">
-                      <div className="legend-cell absent"></div>
-                      <span>Not in word</span>
-                    </div>
-                  </div>
-                  
                   <button 
                     onClick={handleSubmitActivity} 
                     className="btn-primary submit-btn"
-                    disabled={timeRemaining === 0 && !wordleCompleted}
+                    disabled={timeRemaining === 0 && !unscrambleCompleted}
                   >
-                    🎮 Submit Wordle
+                    ✅ Submit
                   </button>
                 </div>
               )}
