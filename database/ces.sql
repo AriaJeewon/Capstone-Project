@@ -165,6 +165,62 @@ CREATE TABLE IF NOT EXISTS reports (
     FOREIGN KEY (activity_id) REFERENCES activities(activity_id)
 );
 
+
+-- Optional: Add these tables if you want to persist garden data
+-- Add these to your ces.sql schema file
+
+-- Garden settings table (for configuration)
+CREATE TABLE IF NOT EXISTS garden_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_code TEXT NOT NULL,
+    activities_needed_per_week INTEGER DEFAULT 3,
+    seed_types TEXT DEFAULT 'Bonsai,Cactus,Chilli,Daisies,Orchid,Roses',  -- Comma-separated list
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (course_code) REFERENCES courses(course_code)
+);
+
+-- Weekly garden progress table (for persistent tracking)
+CREATE TABLE IF NOT EXISTS garden_progress (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_number TEXT NOT NULL,
+    course_code TEXT NOT NULL,
+    week_start DATE NOT NULL,
+    week_end DATE NOT NULL,
+    seed_type TEXT,
+    activities_completed INTEGER DEFAULT 0,
+    activities_needed INTEGER DEFAULT 3,
+    plant_grown BOOLEAN DEFAULT FALSE,
+    plant_position_x INTEGER,
+    plant_position_y INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_number) REFERENCES users(student_number),
+    FOREIGN KEY (course_code) REFERENCES courses(course_code),
+    UNIQUE(student_number, course_code, week_start)
+);
+
+-- Garden plants table (for positioned plants in garden)
+CREATE TABLE IF NOT EXISTS garden_plants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_number TEXT NOT NULL,
+    course_code TEXT NOT NULL,
+    plant_type TEXT NOT NULL,
+    position_x INTEGER NOT NULL,
+    position_y INTEGER NOT NULL,
+    week_earned DATE NOT NULL,
+    is_grown BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_number) REFERENCES users(student_number),
+    FOREIGN KEY (course_code) REFERENCES courses(course_code)
+);
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_garden_progress_student_course ON garden_progress(student_number, course_code);
+CREATE INDEX IF NOT EXISTS idx_garden_progress_week ON garden_progress(week_start);
+CREATE INDEX IF NOT EXISTS idx_garden_plants_student_course ON garden_plants(student_number, course_code);
+
+
+
+
 -- Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_users_type ON users(user_type);
 CREATE INDEX IF NOT EXISTS idx_users_student_number ON users(student_number);

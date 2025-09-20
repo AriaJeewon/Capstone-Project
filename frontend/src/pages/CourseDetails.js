@@ -5,6 +5,7 @@ import LecturerTools from '../components/LecturerTools';
 import StudentTools from '../components/StudentTools';
 import Badges from '../components/Badges';
 import CompletedActivities from '../components/CompletedActivities';
+import Garden from '../components/Garden';
 
 // Reports Section Component
 const ReportsSection = ({ courseCode, onClose }) => {
@@ -728,6 +729,12 @@ function CourseDetails({ courseCode, onBack }) {
             >
               Badges
             </div>
+            <div 
+              style={activeTab === 'garden' ? activeTabStyle : tabStyle}
+              onClick={() => setActiveTab('garden')}
+            >
+              Garden
+            </div>
           </>
         )}
         
@@ -811,6 +818,10 @@ function CourseDetails({ courseCode, onBack }) {
         
         {activeTab === 'badges' && (
           <Badges courseCode={courseCode} />
+        )}
+
+        {activeTab === 'garden' && (
+          <Garden courseCode={courseCode} />
         )}
       </div>
 

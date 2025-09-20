@@ -2058,6 +2058,211 @@ def populate_test_data():
     finally:
         conn.close()
 
+
+# Garden endpoint - Add this to your existing app.py file
+@app.route('/api/garden/<course_code>/<student_number>', methods=['GET'])
+def get_garden_data(course_code, student_number):
+    """
+    Get garden data for a specific student in a course
+    Includes current week's seed progress and historical garden plants
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        import datetime
+        import time
+        
+        # Get current week start (Monday)
+        today = datetime.date.today()
+        days_since_monday = today.weekday()
+        current_week_start = today - datetime.timedelta(days=days_since_monday)
+        current_week_end = current_week_start + datetime.timedelta(days=6)
+        
+        # Convert to strings for SQL queries
+        current_week_start_str = current_week_start.strftime('%Y-%m-%d')
+        current_week_end_str = current_week_end.strftime('%Y-%m-%d')
+        
+        # Get activities completed this week for the current seed
+        cursor.execute("""
+            SELECT COUNT(*) as completed_activities
+            FROM attendance atd
+            JOIN activities act ON atd.activity_id = act.activity_id
+            WHERE atd.student_number = ? 
+            AND act.course_code = ?
+            AND DATE(atd.completed_at) >= ?
+            AND DATE(atd.completed_at) <= ?
+        """, (student_number, course_code, current_week_start_str, current_week_end_str))
+        
+        current_week_activities = cursor.fetchone()['completed_activities'] or 0
+        
+        # Define seed requirements (you can adjust this logic)
+        activities_needed_per_week = 3  # Configurable threshold
+        
+        # Determine seed type based on course or random selection
+        seed_types = ['Bonsai', 'Cactus', 'Chilli', 'Daisies', 'Orchid', 'Roses']
+        import hashlib
+        seed_hash = hashlib.md5(f"{course_code}_{student_number}_{current_week_start_str}".encode()).hexdigest()
+        seed_index = int(seed_hash, 16) % len(seed_types)
+        current_seed_type = seed_types[seed_index]
+        
+        # Build current week seed data
+        current_week_seed = {
+            'seedType': current_seed_type,
+            'activitiesCompleted': current_week_activities,
+            'activitiesNeeded': activities_needed_per_week,
+            'weekStart': current_week_start_str,
+            'weekEnd': current_week_end_str
+        }
+        
+        # Get weekly progress for past weeks (last 8 weeks)
+        weekly_progress = []
+        garden_plants = []
+        
+        for week_offset in range(1, 9):  # Get past 8 weeks
+            week_start = current_week_start - datetime.timedelta(weeks=week_offset)
+            week_end = week_start + datetime.timedelta(days=6)
+            week_start_str = week_start.strftime('%Y-%m-%d')
+            week_end_str = week_end.strftime('%Y-%m-%d')
+            
+            # Get activities completed that week
+            cursor.execute("""
+                SELECT COUNT(*) as completed_activities
+                FROM attendance atd
+                JOIN activities act ON atd.activity_id = act.activity_id
+                WHERE atd.student_number = ? 
+                AND act.course_code = ?
+                AND DATE(atd.completed_at) >= ?
+                AND DATE(atd.completed_at) <= ?
+            """, (student_number, course_code, week_start_str, week_end_str))
+            
+            week_activities = cursor.fetchone()['completed_activities'] or 0
+            plant_grown = week_activities >= activities_needed_per_week
+            
+            # Determine plant type for that week
+            week_seed_hash = hashlib.md5(f"{course_code}_{student_number}_{week_start_str}".encode()).hexdigest()
+            week_seed_index = int(week_seed_hash, 16) % len(seed_types)
+            week_plant_type = seed_types[week_seed_index] if plant_grown else 'DeadPlant2'
+            
+            # Add to weekly progress
+            weekly_progress.append({
+                'week': week_start_str,
+                'plantType': week_plant_type,
+                'grown': plant_grown,
+                'activitiesCompleted': week_activities,
+                'activitiesNeeded': activities_needed_per_week
+            })
+            
+            # Add to garden plants with position
+            # Create deterministic but varied positions based on week
+            position_hash = hashlib.md5(f"pos_{course_code}_{student_number}_{week_start_str}".encode()).hexdigest()
+            x_pos = 20 + (int(position_hash[:2], 16) % 60)  # 20-80% range
+            y_pos = 30 + (int(position_hash[2:4], 16) % 40)  # 30-70% range
+            
+            garden_plants.append({
+                'id': week_offset,
+                'plantType': week_plant_type,
+                'position': {'x': x_pos, 'y': y_pos},
+                'grown': plant_grown,
+                'weekStart': week_start_str
+            })
+        
+        # Sort by most recent first
+        weekly_progress.sort(key=lambda x: x['week'], reverse=True)
+        
+        return jsonify({
+            'currentWeekSeed': current_week_seed,
+            'weeklyProgress': weekly_progress[:4],  # Show last 4 weeks in history
+            'gardenPlants': garden_plants,
+            'stats': {
+                'totalWeeksTracked': len(weekly_progress),
+                'plantsGrown': len([p for p in garden_plants if p['grown']]),
+                'currentWeekProgress': min((current_week_activities / activities_needed_per_week) * 100, 100)
+            }
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Failed to load garden data: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+# Helper endpoint to get garden statistics
+@app.route('/api/garden/<course_code>/<student_number>/stats', methods=['GET'])
+def get_garden_stats(course_code, student_number):
+    """
+    Get detailed statistics for the student's garden progress
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get total activities completed in this course
+        cursor.execute("""
+            SELECT COUNT(*) as total_activities,
+                   AVG(CAST(score AS FLOAT)) as avg_score
+            FROM attendance atd
+            JOIN activities act ON atd.activity_id = act.activity_id
+            WHERE atd.student_number = ? AND act.course_code = ?
+        """, (student_number, course_code))
+        
+        result = cursor.fetchone()
+        total_activities = result['total_activities'] or 0
+        avg_score = result['avg_score'] or 0
+        
+        # Get activities by week for trend analysis
+        cursor.execute("""
+            SELECT DATE(atd.completed_at, 'weekday 0', '-6 days') as week_start,
+                   COUNT(*) as activities_count
+            FROM attendance atd
+            JOIN activities act ON atd.activity_id = act.activity_id
+            WHERE atd.student_number = ? AND act.course_code = ?
+            AND DATE(atd.completed_at) >= DATE('now', '-8 weeks')
+            GROUP BY week_start
+            ORDER BY week_start DESC
+        """, (student_number, course_code))
+        
+        weekly_trends = cursor.fetchall()
+        
+        return jsonify({
+            'totalActivitiesCompleted': total_activities,
+            'averageScore': round(avg_score, 2),
+            'weeklyTrends': [dict(week) for week in weekly_trends],
+            'gardenHealth': 'thriving' if avg_score > 80 else 'growing' if avg_score > 60 else 'needs_attention'
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Failed to load garden stats: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+# Admin endpoint to configure garden settings
+@app.route('/api/admin/garden-settings', methods=['GET', 'POST'])
+def manage_garden_settings():
+    """
+    Get or update garden configuration settings
+    """
+    if request.method == 'GET':
+        # Return current settings (these could be stored in database)
+        return jsonify({
+            'activitiesNeededPerWeek': 3,
+            'seedTypes': ['Seed1', 'Seed2'],
+            'gardenSize': {'width': 600, 'height': 400},
+            'plantPositions': 'random'
+        }), 200
+    
+    elif request.method == 'POST':
+        # Update settings (implement as needed)
+        data = request.get_json()
+        # Here you would save the settings to database
+        return jsonify({'message': 'Garden settings updated successfully'}), 200
+
+
+
 # This runs when the server starts
 if __name__ == '__main__':
     print("Starting Course Engagement System Backend...")
