@@ -92,13 +92,6 @@ INSERT INTO attendance (student_number, activity_id, completed_at, student_respo
 ('STU2024002', 'ACT005', CURRENT_TIMESTAMP, 'Quiz completed', 90),
 ('STU2024010', 'ACT005', '2024-01-25 10:20:00', 'Quiz completed', 85);
 
--- Insert sample leaderboard entries
--- CHANGED: Column name rank_position -> rank to match schema
-INSERT INTO leaderboards (leader_id, course_code, rank, student_number, total_score, activities_completed) VALUES 
-('LEAD001', 'CS101', 1, 'STU2024002', 92, 1),
-('LEAD002', 'CS101', 2, 'STU2024001', 85, 2),
-('LEAD003', 'CS101', 3, 'STU2024003', 0, 0);
-
 -- Insert sample reports
 -- CHANGED: Add activity_id to link a report to an activity per diagram relationship
 INSERT INTO reports (report_id, activity_id, date_of_report) VALUES 

@@ -537,59 +537,12 @@ def get_course_details(course_code):
     finally:
         conn.close()
 
-# Add these new endpoints to your existing app.py file
-
-# Leaderboard endpoint
-@app.route('/api/leaderboard/<course_code>', methods=['GET'])
-def get_leaderboard(course_code):
-    """
-    Get leaderboard for a specific course
-    """
-    conn = get_db_connection()
-    if conn is None:
-        return jsonify({'error': 'Database connection failed'}), 500
-    
-    try:
-        cursor = conn.cursor()
-        
-        # Get leaderboard data
-        cursor.execute("""
-            SELECT l.rank, u.user_name as student_name, 
-                   u.student_number, l.total_score
-            FROM leaderboards l
-            JOIN users u ON l.student_number = u.student_number
-            WHERE l.course_code = ?
-            ORDER BY l.rank
-        """, (course_code,))
-        
-        leaderboard = cursor.fetchall()
-        
-        # Convert to list of dictionaries
-        leaderboard_list = []
-        for entry in leaderboard:
-            leaderboard_list.append({
-                'rank': entry['rank'],
-                'student_name': entry['student_name'],
-                'student_number': entry['student_number'],
-                'total_score': entry['total_score']
-            })
-        
-        return jsonify({
-            'leaderboard': leaderboard_list
-        }), 200
-        
-    except sqlite3.Error as e:
-        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-    finally:
-        conn.close()
-
 """
 Badges endpoint (database-driven)
 Rules:
 - Attendance Star: completed >= 75% of activities in course
 - Quiz Master: >= 3 quizzes with score >= 80
 - Consistent Participant: submitted any activity in last 14 days
-- Top Performer: appears in leaderboard rank 1 for course
 - Getting Started: completed >= 1 activity
 """
 @app.route('/api/badges/<course_code>/<student_number>', methods=['GET'])
@@ -646,14 +599,6 @@ def get_badges(course_code, student_number):
 
         attendance_ratio = (completed_count / total_activities) if total_activities > 0 else 0
 
-        # Leaderboard rank check
-        cursor.execute("""
-            SELECT 1 FROM leaderboards
-            WHERE course_code = ? AND rank = 1 AND student_number = ?
-            LIMIT 1
-        """, (course_code, student_number))
-        is_top_performer = cursor.fetchone() is not None
-
         badges = [
             {
                 'id': 'attendance_star',
@@ -672,12 +617,6 @@ def get_badges(course_code, student_number):
                 'name': 'Consistent Participant',
                 'description': 'Submitted an activity in the last 14 days',
                 'earned': recent_submission
-            },
-            {
-                'id': 'top_performer',
-                'name': 'Top Performer',
-                'description': 'Ranked #1 on the course leaderboard',
-                'earned': is_top_performer
             },
             {
                 'id': 'getting_started',

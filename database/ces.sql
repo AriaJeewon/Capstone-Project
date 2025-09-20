@@ -140,20 +140,6 @@ CREATE TABLE IF NOT EXISTS attendance (
     UNIQUE(student_number, activity_id)
 );
 
--- Leaderboards table: Implements Leaderboard class from diagram
-CREATE TABLE IF NOT EXISTS leaderboards (
-    leader_id TEXT PRIMARY KEY,  -- Matches leaderID in diagram
-    course_code TEXT NOT NULL,
-    rank INTEGER NOT NULL,  -- CHANGED: Renamed from rank_position to rank to match diagram
-    student_number TEXT NOT NULL,
-    total_score INTEGER DEFAULT 0,
-    activities_completed INTEGER DEFAULT 0,
-    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (course_code) REFERENCES courses(course_code),
-    FOREIGN KEY (student_number) REFERENCES users(student_number),
-    UNIQUE(course_code, student_number)
-);
-
 -- Reports table: Implements Reports class from diagram  
 CREATE TABLE IF NOT EXISTS reports (
     report_id TEXT PRIMARY KEY,  -- Matches reportID in diagram
@@ -229,7 +215,6 @@ CREATE INDEX IF NOT EXISTS idx_activities_type ON activities(activity_type);
 CREATE INDEX IF NOT EXISTS idx_activities_course ON activities(course_code);
 CREATE INDEX IF NOT EXISTS idx_attendance_student ON attendance(student_number);
 CREATE INDEX IF NOT EXISTS idx_attendance_activity ON attendance(activity_id);
-CREATE INDEX IF NOT EXISTS idx_leaderboards_course ON leaderboards(course_code);
 
 -- Create views to make querying easier (matches the class methods from diagram)
 

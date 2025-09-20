@@ -54,7 +54,7 @@ function Header({ currentPage, onNavigate, showUserInfo }) {
              currentPage === 'my-courses' ? 'My Courses' :
              currentPage === 'join-activity' ? 'Join Activity' :
              currentPage === 'attendance' ? 'My Attendance' :
-             currentPage === 'leaderboard' ? 'Leaderboard' : 'Home'}
+             currentPage === 'Garden' ? 'Garden' : 'Home'}
           </div>
         )*/}
         
