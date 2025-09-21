@@ -92,6 +92,19 @@ INSERT INTO attendance (student_number, activity_id, completed_at, student_respo
 ('STU2024002', 'ACT005', CURRENT_TIMESTAMP, 'Quiz completed', 90),
 ('STU2024010', 'ACT005', '2024-01-25 10:20:00', 'Quiz completed', 85);
 
+-- Insert sample weekly badges
+INSERT INTO weekly_badges (badge_id, badge_name, badge_description, badge_criteria, badge_icon, badge_category) VALUES 
+('weekly_attendance', 'Weekly Attendance Star', 'Complete all activities this week', 'Complete 3 or more activities this week', '⭐', 'weekly'),
+('weekly_quiz_master', 'Weekly Quiz Master', 'Score 80% or higher on quizzes this week', 'Score 80% or higher on at least 2 quizzes this week', '🧠', 'weekly'),
+('weekly_perfect_score', 'Perfect Score', 'Get 100% on any quiz this week', 'Score 100% on at least one quiz this week', '💯', 'weekly'),
+('weekly_consistency', 'Consistency Champion', 'Complete activities on consecutive days', 'Complete activities on at least 3 different days this week', '📅', 'weekly'),
+('weekly_explorer', 'Activity Explorer', 'Try both quizzes and games this week', 'Complete at least one quiz AND one game this week', '🔍', 'weekly'),
+('weekly_improver', 'Improvement Star', 'Show improvement from last week', 'Complete more activities this week than last week', '📈', 'weekly'),
+('we_missed_you', 'We Missed You', 'Come back this week and get a warm welcome badge', 'Return to class at least once this week after being absent', '💗', 'motivational'),
+('comeback_camper', 'Comeback Camper', 'Two activities in a row starts your new streak!', 'Complete 2 activities back-to-back this week', '🔥', 'motivational'),
+('fresh_start', 'Fresh Start', 'Join the next activity and claim your comeback! We got you.', 'Complete your first activity after a break', '🌱', 'motivational'),
+('no_falling_behind', 'No Falling Behind', 'Hop back in—one session is all it takes to catch up!', 'Complete an activity to stay on track this week', '🛟', 'motivational');
+
 -- Insert sample reports
 -- CHANGED: Add activity_id to link a report to an activity per diagram relationship
 INSERT INTO reports (report_id, activity_id, date_of_report) VALUES 

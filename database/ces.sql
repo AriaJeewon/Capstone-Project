@@ -199,10 +199,60 @@ CREATE TABLE IF NOT EXISTS garden_plants (
     FOREIGN KEY (course_code) REFERENCES courses(course_code)
 );
 
+-- Weekly badges system tables
+CREATE TABLE IF NOT EXISTS weekly_badges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    badge_id TEXT NOT NULL,
+    badge_name TEXT NOT NULL,
+    badge_description TEXT NOT NULL,
+    badge_criteria TEXT NOT NULL,
+    badge_icon TEXT,
+    badge_category TEXT DEFAULT 'weekly',
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Weekly badge progress tracking
+CREATE TABLE IF NOT EXISTS weekly_badge_progress (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_number TEXT NOT NULL,
+    course_code TEXT NOT NULL,
+    badge_id TEXT NOT NULL,
+    week_start DATE NOT NULL,
+    week_end DATE NOT NULL,
+    progress_value INTEGER DEFAULT 0,
+    target_value INTEGER NOT NULL,
+    is_earned BOOLEAN DEFAULT FALSE,
+    earned_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_number) REFERENCES users(student_number),
+    FOREIGN KEY (course_code) REFERENCES courses(course_code),
+    FOREIGN KEY (badge_id) REFERENCES weekly_badges(badge_id),
+    UNIQUE(student_number, course_code, badge_id, week_start)
+);
+
+-- Student badge achievements (historical record)
+CREATE TABLE IF NOT EXISTS student_badge_achievements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_number TEXT NOT NULL,
+    course_code TEXT NOT NULL,
+    badge_id TEXT NOT NULL,
+    week_start DATE NOT NULL,
+    week_end DATE NOT NULL,
+    earned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_number) REFERENCES users(student_number),
+    FOREIGN KEY (course_code) REFERENCES courses(course_code),
+    FOREIGN KEY (badge_id) REFERENCES weekly_badges(badge_id),
+    UNIQUE(student_number, course_code, badge_id, week_start)
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_garden_progress_student_course ON garden_progress(student_number, course_code);
 CREATE INDEX IF NOT EXISTS idx_garden_progress_week ON garden_progress(week_start);
 CREATE INDEX IF NOT EXISTS idx_garden_plants_student_course ON garden_plants(student_number, course_code);
+CREATE INDEX IF NOT EXISTS idx_weekly_badge_progress_student_course ON weekly_badge_progress(student_number, course_code);
+CREATE INDEX IF NOT EXISTS idx_weekly_badge_progress_week ON weekly_badge_progress(week_start);
+CREATE INDEX IF NOT EXISTS idx_student_badge_achievements_student_course ON student_badge_achievements(student_number, course_code);
 
 
 

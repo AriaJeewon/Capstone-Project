@@ -11,6 +11,7 @@ from functools import wraps
 import random
 import json
 import time
+import requests
 from urllib.parse import unquote
 from datetime import datetime, timedelta
 
@@ -78,6 +79,9 @@ def init_database():
         
         # Always upsert the new students and supporting data so they exist in any DB state
         _upsert_new_students_and_supporting_data(conn)
+        
+        # Ensure badge tables and data exist
+        _ensure_badge_tables_and_data(conn)
         
         conn.commit()
         return True
@@ -183,6 +187,90 @@ def _upsert_new_students_and_supporting_data(conn):
         print("Upserted new students and supporting data")
     except sqlite3.Error as e:
         print(f"Upsert students/supporting data error: {e}")
+
+# Internal helper: ensure badge tables and data exist
+def _ensure_badge_tables_and_data(conn):
+    try:
+        cursor = conn.cursor()
+        
+        # Create badge tables if they don't exist
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS weekly_badges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                badge_id TEXT NOT NULL,
+                badge_name TEXT NOT NULL,
+                badge_description TEXT NOT NULL,
+                badge_criteria TEXT NOT NULL,
+                badge_icon TEXT,
+                badge_category TEXT DEFAULT 'weekly',
+                is_active BOOLEAN DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS weekly_badge_progress (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_number TEXT NOT NULL,
+                course_code TEXT NOT NULL,
+                badge_id TEXT NOT NULL,
+                week_start DATE NOT NULL,
+                week_end DATE NOT NULL,
+                progress_value INTEGER DEFAULT 0,
+                target_value INTEGER NOT NULL,
+                is_earned BOOLEAN DEFAULT FALSE,
+                earned_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (student_number) REFERENCES users(student_number),
+                FOREIGN KEY (course_code) REFERENCES courses(course_code),
+                FOREIGN KEY (badge_id) REFERENCES weekly_badges(badge_id),
+                UNIQUE(student_number, course_code, badge_id, week_start)
+            )
+        """)
+        
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS student_badge_achievements (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_number TEXT NOT NULL,
+                course_code TEXT NOT NULL,
+                badge_id TEXT NOT NULL,
+                week_start DATE NOT NULL,
+                week_end DATE NOT NULL,
+                earned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (student_number) REFERENCES users(student_number),
+                FOREIGN KEY (course_code) REFERENCES courses(course_code),
+                FOREIGN KEY (badge_id) REFERENCES weekly_badges(badge_id),
+                UNIQUE(student_number, course_code, badge_id, week_start)
+            )
+        """)
+        
+        # Insert badge data if table is empty
+        cursor.execute("SELECT COUNT(*) FROM weekly_badges")
+        badge_count = cursor.fetchone()[0]
+        
+        if badge_count == 0:
+            badges_to_insert = [
+                ('weekly_attendance', 'Weekly Attendance Star', 'Complete all activities this week', 'Complete 3 or more activities this week', '⭐', 'weekly'),
+                ('weekly_quiz_master', 'Weekly Quiz Master', 'Score 80% or higher on quizzes this week', 'Score 80% or higher on at least 2 quizzes this week', '🧠', 'weekly'),
+                ('weekly_perfect_score', 'Perfect Score', 'Get 100% on any quiz this week', 'Score 100% on at least one quiz this week', '💯', 'weekly'),
+                ('weekly_consistency', 'Consistency Champion', 'Complete activities on consecutive days', 'Complete activities on at least 3 different days this week', '📅', 'weekly'),
+                ('weekly_explorer', 'Activity Explorer', 'Try both quizzes and games this week', 'Complete at least one quiz AND one game this week', '🔍', 'weekly'),
+                ('weekly_improver', 'Improvement Star', 'Show improvement from last week', 'Complete more activities this week than last week', '📈', 'weekly'),
+                ('we_missed_you', 'We Missed You', 'Come back this week and get a warm welcome badge', 'Return to class at least once this week after being absent', '💗', 'motivational'),
+                ('comeback_camper', 'Comeback Camper', 'Two activities in a row starts your new streak!', 'Complete 2 activities back-to-back this week', '🔥', 'motivational'),
+                ('fresh_start', 'Fresh Start', 'Join the next activity and claim your comeback! We got you.', 'Complete your first activity after a break', '🌱', 'motivational'),
+                ('no_falling_behind', 'No Falling Behind', 'Hop back in—one session is all it takes to catch up!', 'Complete an activity to stay on track this week', '🛟', 'motivational')
+            ]
+            
+            cursor.executemany(
+                "INSERT INTO weekly_badges (badge_id, badge_name, badge_description, badge_criteria, badge_icon, badge_category) VALUES (?, ?, ?, ?, ?, ?)",
+                badges_to_insert
+            )
+            print("✅ Inserted badge definitions")
+        
+        print("✅ Badge tables and data ensured")
+    except sqlite3.Error as e:
+        print(f"Error ensuring badge tables: {e}")
 
 
 
@@ -545,96 +633,542 @@ Rules:
 - Consistent Participant: submitted any activity in last 14 days
 - Getting Started: completed >= 1 activity
 """
+# Weekly Badges endpoint - Comprehensive weekly badge system
 @app.route('/api/badges/<course_code>/<student_number>', methods=['GET'])
-def get_badges(course_code, student_number):
+def get_weekly_badges(course_code, student_number):
+    """
+    Get weekly badges for a specific student in a course
+    Badges refresh every week and are based on weekly activity completion
+    """
     conn = get_db_connection()
     if conn is None:
         return jsonify({'error': 'Database connection failed'}), 500
+    
     try:
         cursor = conn.cursor()
-
-        # Count total activities in course
+        import datetime
+        
+        # Get current week start (Monday) and end (Sunday)
+        today = datetime.date.today()
+        days_since_monday = today.weekday()
+        current_week_start = today - datetime.timedelta(days=days_since_monday)
+        current_week_end = current_week_start + datetime.timedelta(days=6)
+        
+        # Convert to strings for SQL queries
+        current_week_start_str = current_week_start.strftime('%Y-%m-%d')
+        current_week_end_str = current_week_end.strftime('%Y-%m-%d')
+        
+        # Get all available weekly badges
         cursor.execute("""
-            SELECT COUNT(*) AS total
-            FROM activities
-            WHERE course_code = ?
-        """, (course_code,))
-        total_activities = cursor.fetchone()[0] or 0
-
-        # Fetch student's submissions for activities in this course
+            SELECT badge_id, badge_name, badge_description, badge_criteria, badge_icon
+            FROM weekly_badges 
+            WHERE is_active = TRUE
+            ORDER BY badge_id
+        """)
+        available_badges = cursor.fetchall()
+        
+        # Get student's activities completed this week
         cursor.execute("""
             SELECT a.activity_id, a.activity_type, atd.score, atd.completed_at
             FROM activities a
             JOIN attendance atd ON atd.activity_id = a.activity_id
-            WHERE a.course_code = ? AND atd.student_number = ?
-        """, (course_code, student_number))
-        submissions = cursor.fetchall()
-
-        completed_count = len(submissions)
-        now_ts = int(time.time())
-        recent_cutoff = now_ts - 14*24*60*60
-        recent_submission = False
-        high_quiz_scores = 0
-
-        for row in submissions:
-            # Parse timestamps safely
-            completed_at = row['completed_at']
-            try:
-                # Assume completed_at is ISO-like; if not present, skip recency
-                if completed_at:
-                    # sqlite returns string; convert to epoch via time.strptime fallback
-                    ts = int(time.mktime(time.strptime(str(completed_at).split('.')[0], "%Y-%m-%d %H:%M:%S")))
-                    if ts >= recent_cutoff:
-                        recent_submission = True
-            except Exception:
-                pass
-
-            if row['activity_type'] == 'quiz':
-                try:
-                    score_val = float(row['score'] or 0)
-                except Exception:
-                    score_val = 0
-                if score_val >= 80:
-                    high_quiz_scores += 1
-
-        attendance_ratio = (completed_count / total_activities) if total_activities > 0 else 0
-
-        badges = [
-            {
-                'id': 'attendance_star',
-                'name': 'Attendance Star',
-                'description': 'Completed at least 75% of course activities',
-                'earned': attendance_ratio >= 0.75
+            WHERE a.course_code = ? 
+            AND atd.student_number = ?
+            AND DATE(atd.completed_at) >= ?
+            AND DATE(atd.completed_at) <= ?
+            ORDER BY atd.completed_at
+        """, (course_code, student_number, current_week_start_str, current_week_end_str))
+        
+        weekly_activities = cursor.fetchall()
+        
+        # Get student's activities from last week for comparison
+        last_week_start = current_week_start - datetime.timedelta(days=7)
+        last_week_end = last_week_start + datetime.timedelta(days=6)
+        last_week_start_str = last_week_start.strftime('%Y-%m-%d')
+        last_week_end_str = last_week_end.strftime('%Y-%m-%d')
+        
+        cursor.execute("""
+            SELECT COUNT(*) as last_week_count
+            FROM activities a
+            JOIN attendance atd ON atd.activity_id = a.activity_id
+            WHERE a.course_code = ? 
+            AND atd.student_number = ?
+            AND DATE(atd.completed_at) >= ?
+            AND DATE(atd.completed_at) <= ?
+        """, (course_code, student_number, last_week_start_str, last_week_end_str))
+        
+        last_week_activities_count = cursor.fetchone()['last_week_count'] or 0
+        
+        # Calculate badge progress and status
+        badges = []
+        weekly_stats = {
+            'total_activities': len(weekly_activities),
+            'quiz_count': len([a for a in weekly_activities if a['activity_type'] == 'quiz']),
+            'game_count': len([a for a in weekly_activities if a['activity_type'] == 'game']),
+            'high_scores': len([a for a in weekly_activities if a['score'] and a['score'] >= 80]),
+            'perfect_scores': len([a for a in weekly_activities if a['score'] and a['score'] == 100]),
+            'completion_days': len(set([a['completed_at'][:10] for a in weekly_activities if a['completed_at']])),
+            'early_completions': len([a for a in weekly_activities if a['completed_at'] and datetime.datetime.strptime(a['completed_at'][:10], '%Y-%m-%d').weekday() <= 2]),
+            'last_week_count': last_week_activities_count
+        }
+        
+        for badge in available_badges:
+            badge_id = badge['badge_id']
+            badge_name = badge['badge_name']
+            badge_description = badge['badge_description']
+            badge_criteria = badge['badge_criteria']
+            badge_icon = badge['badge_icon']
+            
+            # Calculate progress for each badge type
+            progress = 0
+            target = 1
+            earned = False
+            progress_text = ""
+            
+            if badge_id == 'weekly_attendance':
+                target = 3
+                progress = weekly_stats['total_activities']
+                earned = progress >= target
+                progress_text = f"{progress}/{target} activities completed"
+                
+            elif badge_id == 'weekly_quiz_master':
+                target = 2
+                progress = weekly_stats['high_scores']
+                earned = progress >= target
+                progress_text = f"{progress}/{target} quizzes with 80%+ score"
+                
+            elif badge_id == 'weekly_perfect_score':
+                target = 1
+                progress = weekly_stats['perfect_scores']
+                earned = progress >= target
+                progress_text = f"{progress}/{target} perfect scores (100%)"
+                
+            elif badge_id == 'weekly_consistency':
+                target = 3
+                progress = weekly_stats['completion_days']
+                earned = progress >= target
+                progress_text = f"{progress}/{target} different days active"
+                
+            elif badge_id == 'weekly_explorer':
+                target = 2
+                progress = 1 if (weekly_stats['quiz_count'] > 0 and weekly_stats['game_count'] > 0) else 0
+                earned = progress >= 1
+                progress_text = "Complete both quiz and game" if not earned else "Both activity types completed"
+                
+            elif badge_id == 'weekly_improver':
+                target = 1
+                progress = 1 if weekly_stats['total_activities'] > last_week_activities_count else 0
+                earned = progress >= target
+                progress_text = f"Last week: {last_week_activities_count}, This week: {weekly_stats['total_activities']}"
+                
+            # Motivational comeback badges
+            elif badge_id == 'we_missed_you':
+                # Check if student was absent last week but active this week
+                target = 1
+                progress = 1 if (last_week_activities_count == 0 and weekly_stats['total_activities'] > 0) else 0
+                earned = progress >= target
+                progress_text = "Return after a break" if not earned else "Welcome back!"
+                
+            elif badge_id == 'comeback_camper':
+                # Check for consecutive activities (within 2 hours)
+                target = 1
+                progress = 0
+                if len(weekly_activities) >= 2:
+                    for i in range(len(weekly_activities) - 1):
+                        time1 = datetime.datetime.strptime(weekly_activities[i]['completed_at'], '%Y-%m-%d %H:%M:%S')
+                        time2 = datetime.datetime.strptime(weekly_activities[i+1]['completed_at'], '%Y-%m-%d %H:%M:%S')
+                        if (time2 - time1).total_seconds() <= 7200:  # 2 hours
+                            progress = 1
+                            break
+                earned = progress >= target
+                progress_text = "Complete 2 activities in a row" if not earned else "Streak started!"
+                
+            elif badge_id == 'fresh_start':
+                # First activity of the week after being inactive
+                target = 1
+                progress = 1 if (weekly_stats['total_activities'] == 1 and last_week_activities_count == 0) else 0
+                earned = progress >= target
+                progress_text = "Complete your first activity" if not earned else "Great start!"
+                
+            elif badge_id == 'no_falling_behind':
+                # Any activity completion to stay on track
+                target = 1
+                progress = 1 if weekly_stats['total_activities'] > 0 else 0
+                earned = progress >= target
+                progress_text = "Complete any activity this week" if not earned else "Staying on track!"
+            
+            # Check if student has any activities completed (for new students)
+            has_any_activities = weekly_stats['total_activities'] > 0
+            
+            badges.append({
+                'id': badge_id,
+                'name': badge_name,
+                'description': badge_description,
+                'criteria': badge_criteria,
+                'icon': badge_icon,
+                'earned': earned and has_any_activities,
+                'progress': progress,
+                'target': target,
+                'progress_text': progress_text,
+                'disabled': not has_any_activities,
+                'week_start': current_week_start_str,
+                'week_end': current_week_end_str
+            })
+        
+        # Get historical badge achievements for this student
+        cursor.execute("""
+            SELECT wb.badge_name, wb.badge_icon, sba.week_start, sba.earned_at
+            FROM student_badge_achievements sba
+            JOIN weekly_badges wb ON sba.badge_id = wb.badge_id
+            WHERE sba.student_number = ? AND sba.course_code = ?
+            ORDER BY sba.earned_at DESC
+            LIMIT 10
+        """, (student_number, course_code))
+        
+        recent_achievements = cursor.fetchall()
+        
+        return jsonify({
+            'badges': badges,
+            'weekly_stats': weekly_stats,
+            'current_week': {
+                'start': current_week_start_str,
+                'end': current_week_end_str
             },
-            {
-                'id': 'quiz_master',
-                'name': 'Quiz Master',
-                'description': 'Scored 80+ on 2 quizzes in this course',
-                'earned': high_quiz_scores >= 2
-            },
-            {
-                'id': 'consistent_participant',
-                'name': 'Consistent Participant',
-                'description': 'Submitted an activity in the last 14 days',
-                'earned': recent_submission
-            },
-            {
-                'id': 'getting_started',
-                'name': 'Getting Started',
-                'description': 'Completed your first activity in this course',
-                'earned': completed_count >= 1
-            }
-        ]
-
-        return jsonify({'badges': badges, 'stats': {
-            'total_activities': total_activities,
-            'completed_activities': completed_count,
-            'high_quiz_scores': high_quiz_scores
-        }}), 200
-    except sqlite3.Error as e:
-        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+            'recent_achievements': [dict(achievement) for achievement in recent_achievements],
+            'is_new_student': not has_any_activities
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Failed to load weekly badges: {str(e)}'}), 500
     finally:
         conn.close()
+
+# Internal function to update badge progress (called from activity submission)
+def _update_badge_progress_internal(student_number, course_code):
+    """
+    Internal function to update badge progress when a student completes an activity
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return False
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get current week
+        today = datetime.date.today()
+        days_since_monday = today.weekday()
+        current_week_start = today - datetime.timedelta(days=days_since_monday)
+        current_week_end = current_week_start + datetime.timedelta(days=6)
+        current_week_start_str = current_week_start.strftime('%Y-%m-%d')
+        current_week_end_str = current_week_end.strftime('%Y-%m-%d')
+        
+        # Get student's weekly activities
+        cursor.execute("""
+            SELECT a.activity_id, a.activity_type, atd.score, atd.completed_at
+            FROM activities a
+            JOIN attendance atd ON atd.activity_id = a.activity_id
+            WHERE a.course_code = ? 
+            AND atd.student_number = ?
+            AND DATE(atd.completed_at) >= ?
+            AND DATE(atd.completed_at) <= ?
+        """, (course_code, student_number, current_week_start_str, current_week_end_str))
+        
+        weekly_activities = cursor.fetchall()
+        
+        # Get last week's activity count for comparison
+        last_week_start = current_week_start - datetime.timedelta(days=7)
+        last_week_end = last_week_start + datetime.timedelta(days=6)
+        last_week_start_str = last_week_start.strftime('%Y-%m-%d')
+        last_week_end_str = last_week_end.strftime('%Y-%m-%d')
+        
+        cursor.execute("""
+            SELECT COUNT(*) as last_week_count
+            FROM activities a
+            JOIN attendance atd ON atd.activity_id = a.activity_id
+            WHERE a.course_code = ? 
+            AND atd.student_number = ?
+            AND DATE(atd.completed_at) >= ?
+            AND DATE(atd.completed_at) <= ?
+        """, (course_code, student_number, last_week_start_str, last_week_end_str))
+        
+        last_week_activities_count = cursor.fetchone()['last_week_count'] or 0
+        
+        # Calculate stats
+        weekly_stats = {
+            'total_activities': len(weekly_activities),
+            'quiz_count': len([a for a in weekly_activities if a['activity_type'] == 'quiz']),
+            'game_count': len([a for a in weekly_activities if a['activity_type'] == 'game']),
+            'high_scores': len([a for a in weekly_activities if a['score'] and a['score'] >= 80]),
+            'perfect_scores': len([a for a in weekly_activities if a['score'] and a['score'] == 100]),
+            'completion_days': len(set([a['completed_at'][:10] for a in weekly_activities if a['completed_at']])),
+            'early_completions': len([a for a in weekly_activities if a['completed_at'] and datetime.datetime.strptime(a['completed_at'][:10], '%Y-%m-%d').weekday() <= 2])
+        }
+        
+        # Get all weekly badges
+        cursor.execute("SELECT badge_id FROM weekly_badges WHERE is_active = TRUE")
+        badge_ids = [row['badge_id'] for row in cursor.fetchall()]
+        
+        # Update progress for each badge
+        for badge_id in badge_ids:
+            progress = 0
+            target = 1
+            earned = False
+            
+            if badge_id == 'weekly_attendance':
+                target = 3
+                progress = weekly_stats['total_activities']
+                earned = progress >= target
+                
+            elif badge_id == 'weekly_quiz_master':
+                target = 2
+                progress = weekly_stats['high_scores']
+                earned = progress >= target
+                
+            elif badge_id == 'weekly_perfect_score':
+                target = 1
+                progress = weekly_stats['perfect_scores']
+                earned = progress >= target
+                
+            elif badge_id == 'weekly_consistency':
+                target = 3
+                progress = weekly_stats['completion_days']
+                earned = progress >= target
+                
+            elif badge_id == 'weekly_explorer':
+                target = 1
+                progress = 1 if (weekly_stats['quiz_count'] > 0 and weekly_stats['game_count'] > 0) else 0
+                earned = progress >= target
+                
+            elif badge_id == 'weekly_improver':
+                target = 1
+                progress = 1 if weekly_stats['total_activities'] > last_week_activities_count else 0
+                earned = progress >= target
+                
+            # Motivational comeback badges
+            elif badge_id == 'we_missed_you':
+                target = 1
+                progress = 1 if (last_week_activities_count == 0 and weekly_stats['total_activities'] > 0) else 0
+                earned = progress >= target
+                
+            elif badge_id == 'comeback_camper':
+                target = 1
+                progress = 0
+                if len(weekly_activities) >= 2:
+                    for i in range(len(weekly_activities) - 1):
+                        time1 = datetime.datetime.strptime(weekly_activities[i]['completed_at'], '%Y-%m-%d %H:%M:%S')
+                        time2 = datetime.datetime.strptime(weekly_activities[i+1]['completed_at'], '%Y-%m-%d %H:%M:%S')
+                        if (time2 - time1).total_seconds() <= 7200:  # 2 hours
+                            progress = 1
+                            break
+                earned = progress >= target
+                
+            elif badge_id == 'fresh_start':
+                target = 1
+                progress = 1 if (weekly_stats['total_activities'] == 1 and last_week_activities_count == 0) else 0
+                earned = progress >= target
+                
+            elif badge_id == 'no_falling_behind':
+                target = 1
+                progress = 1 if weekly_stats['total_activities'] > 0 else 0
+                earned = progress >= target
+            
+            # Update or insert progress
+            cursor.execute("""
+                INSERT OR REPLACE INTO weekly_badge_progress 
+                (student_number, course_code, badge_id, week_start, week_end, 
+                 progress_value, target_value, is_earned, earned_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (student_number, course_code, badge_id, current_week_start_str, 
+                  current_week_end_str, progress, target, earned, 
+                  datetime.datetime.now().isoformat() if earned else None))
+            
+            # If badge was just earned, add to achievements
+            if earned:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO student_badge_achievements 
+                    (student_number, course_code, badge_id, week_start, week_end)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (student_number, course_code, badge_id, current_week_start_str, current_week_end_str))
+        
+        conn.commit()
+        return True
+        
+    except Exception as e:
+        print(f"Error updating badge progress: {e}")
+        return False
+    finally:
+        conn.close()
+
+# Debug endpoint to check badge system
+@app.route('/api/debug/badges', methods=['GET'])
+def debug_badges():
+    """Debug endpoint to check badge system status"""
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Check if badge tables exist
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%badge%'")
+        badge_tables = [row['name'] for row in cursor.fetchall()]
+        
+        # Check badge count
+        cursor.execute("SELECT COUNT(*) as count FROM weekly_badges")
+        badge_count = cursor.fetchone()['count']
+        
+        # Get sample badges
+        cursor.execute("SELECT badge_id, badge_name, badge_category FROM weekly_badges LIMIT 5")
+        sample_badges = cursor.fetchall()
+        
+        return jsonify({
+            'badge_tables': badge_tables,
+            'badge_count': badge_count,
+            'sample_badges': [dict(badge) for badge in sample_badges],
+            'status': 'Badge system is working' if badge_count > 0 else 'No badges found'
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Badge debug failed: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+# Update badge progress when student completes an activity
+@app.route('/api/badges/update-progress', methods=['POST'])
+def update_badge_progress():
+    """
+    Update badge progress when a student completes an activity
+    This should be called after activity submission
+    """
+    try:
+        data = request.get_json()
+        if not data or 'student_number' not in data or 'course_code' not in data:
+            return jsonify({'error': 'Student number and course code are required'}), 400
+        
+        student_number = data['student_number']
+        course_code = data['course_code']
+        
+        conn = get_db_connection()
+        if conn is None:
+            return jsonify({'error': 'Database connection failed'}), 500
+        
+        try:
+            cursor = conn.cursor()
+            
+            # Get current week
+            today = datetime.date.today()
+            days_since_monday = today.weekday()
+            current_week_start = today - datetime.timedelta(days=days_since_monday)
+            current_week_end = current_week_start + datetime.timedelta(days=6)
+            current_week_start_str = current_week_start.strftime('%Y-%m-%d')
+            current_week_end_str = current_week_end.strftime('%Y-%m-%d')
+            
+            # Get student's weekly activities
+            cursor.execute("""
+                SELECT a.activity_id, a.activity_type, atd.score, atd.completed_at
+                FROM activities a
+                JOIN attendance atd ON atd.activity_id = a.activity_id
+                WHERE a.course_code = ? 
+                AND atd.student_number = ?
+                AND DATE(atd.completed_at) >= ?
+                AND DATE(atd.completed_at) <= ?
+            """, (course_code, student_number, current_week_start_str, current_week_end_str))
+            
+            weekly_activities = cursor.fetchall()
+            
+            # Calculate stats
+            weekly_stats = {
+                'total_activities': len(weekly_activities),
+                'quiz_count': len([a for a in weekly_activities if a['activity_type'] == 'quiz']),
+                'game_count': len([a for a in weekly_activities if a['activity_type'] == 'game']),
+                'high_scores': len([a for a in weekly_activities if a['score'] and a['score'] >= 80]),
+                'perfect_scores': len([a for a in weekly_activities if a['score'] and a['score'] == 100]),
+                'completion_days': len(set([a['completed_at'][:10] for a in weekly_activities if a['completed_at']])),
+                'early_completions': len([a for a in weekly_activities if a['completed_at'] and datetime.datetime.strptime(a['completed_at'][:10], '%Y-%m-%d').weekday() <= 2])
+            }
+            
+            # Get all weekly badges
+            cursor.execute("SELECT badge_id FROM weekly_badges WHERE is_active = TRUE")
+            badge_ids = [row['badge_id'] for row in cursor.fetchall()]
+            
+            # Update progress for each badge
+            for badge_id in badge_ids:
+                progress = 0
+                target = 1
+                earned = False
+                
+                if badge_id == 'weekly_attendance':
+                    target = 3
+                    progress = weekly_stats['total_activities']
+                    earned = progress >= target
+                    
+                elif badge_id == 'weekly_quiz_master':
+                    target = 2
+                    progress = weekly_stats['high_scores']
+                    earned = progress >= target
+                    
+                elif badge_id == 'weekly_early_bird':
+                    target = 2
+                    progress = weekly_stats['early_completions']
+                    earned = progress >= target
+                    
+                elif badge_id == 'weekly_perfect_score':
+                    target = 1
+                    progress = weekly_stats['perfect_scores']
+                    earned = progress >= target
+                    
+                elif badge_id == 'weekly_consistency':
+                    target = 3
+                    progress = weekly_stats['completion_days']
+                    earned = progress >= target
+                    
+                elif badge_id == 'weekly_explorer':
+                    target = 1
+                    progress = 1 if (weekly_stats['quiz_count'] > 0 and weekly_stats['game_count'] > 0) else 0
+                    earned = progress >= target
+                    
+                elif badge_id == 'weekly_speedster':
+                    target = 1
+                    progress = 0
+                    if len(weekly_activities) >= 2:
+                        for i in range(len(weekly_activities) - 1):
+                            time1 = datetime.datetime.strptime(weekly_activities[i]['completed_at'], '%Y-%m-%d %H:%M:%S')
+                            time2 = datetime.datetime.strptime(weekly_activities[i+1]['completed_at'], '%Y-%m-%d %H:%M:%S')
+                            if (time2 - time1).total_seconds() <= 1800:
+                                progress = 1
+                                break
+                    earned = progress >= target
+                
+                # Update or insert progress
+                cursor.execute("""
+                    INSERT OR REPLACE INTO weekly_badge_progress 
+                    (student_number, course_code, badge_id, week_start, week_end, 
+                     progress_value, target_value, is_earned, earned_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (student_number, course_code, badge_id, current_week_start_str, 
+                      current_week_end_str, progress, target, earned, 
+                      datetime.datetime.now().isoformat() if earned else None))
+                
+                # If badge was just earned, add to achievements
+                if earned:
+                    cursor.execute("""
+                        INSERT OR IGNORE INTO student_badge_achievements 
+                        (student_number, course_code, badge_id, week_start, week_end)
+                        VALUES (?, ?, ?, ?, ?)
+                    """, (student_number, course_code, badge_id, current_week_start_str, current_week_end_str))
+            
+            conn.commit()
+            return jsonify({'message': 'Badge progress updated successfully'}), 200
+            
+        except Exception as e:
+            return jsonify({'error': f'Database error: {str(e)}'}), 500
+        finally:
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
 
 # Add these new endpoints to your existing app.py file
 
@@ -912,6 +1446,14 @@ def submit_activity(activity_id):
             """, (data['student_number'], activity_id, student_response, score))
             
             conn.commit()
+            
+            # Update badge progress after successful submission
+            try:
+                _update_badge_progress_internal(data['student_number'], activity['course_code'])
+                print(f"Badge progress updated for student {data['student_number']}")
+            except Exception as e:
+                print(f"Failed to update badge progress: {e}")
+                # Don't fail the entire submission if badge update fails
             
             return jsonify({
                 'message': 'Activity submitted successfully',
