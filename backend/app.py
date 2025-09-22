@@ -1172,11 +1172,11 @@ def update_badge_progress():
 
 # Add these new endpoints to your existing app.py file
 
-# Activity creation endpoint (UPDATED to support both quiz and wordle)
+# Activity creation endpoint (UPDATED to support both quiz and jumble)
 @app.route('/api/activities', methods=['POST'])
 def create_activity():
     """
-    Create a new activity (quiz or wordle)
+    Create a new activity (quiz or jumble)
     """
     try:
         data = request.get_json()
@@ -1223,18 +1223,32 @@ def create_activity():
                 if 'questions' in data and data['questions']:
                     for i, question in enumerate(data['questions']):
                         quest_id = f"Q{activity_id}{i}"
+                        # Store options as JSON for multiple choice questions
+                        if question.get('type') == 'multiple_choice' and 'options' in question and question.get('options'):
+                            # Filter out empty options
+                            valid_options = [opt for opt in question.get('options', []) if opt and opt.strip()]
+                            if valid_options:
+                                options_json = json.dumps(valid_options)
+                                correct_answer = question.get('answer', '')
+                                # Store as: "answer|options_json"
+                                combined_answer = f"{correct_answer}|{options_json}"
+                            else:
+                                combined_answer = question.get('answer', '')
+                        else:
+                            combined_answer = question.get('answer', '')
+                        
                         cursor.execute("""
                             INSERT INTO questions (quest_id, activity_id, quest_text, 
                                                   quest_type, correct_answer)
                             VALUES (?, ?, ?, ?, ?)
                         """, (quest_id, activity_id, question.get('text', ''),
-                              question.get('type', 'multiple_choice'), question.get('answer', '')))
+                              question.get('type', 'multiple_choice'), combined_answer))
                 
-            elif data['activity_type'] == 'wordle':
-                # Validate Wordle word
+            elif data['activity_type'] == 'jumble':
+                # Validate Jumble word
                 word = data.get('word', '').strip().lower()
                 if not word or len(word) < 3 or len(word) > 15:
-                    return jsonify({'error': 'Wordle word must be 3-15 letters long'}), 400
+                    return jsonify({'error': 'Jumble word must be 3-15 letters long'}), 400
                 
                 cursor.execute("""
                     INSERT INTO activities (activity_id, course_code, activity_type, 
@@ -1245,12 +1259,11 @@ def create_activity():
                       password,
                       date_of_activity_str))
                 
-                # Store the Wordle word in a separate table or as JSON in description field
-                # For now, we'll use a simple approach and store it in the game_name field
+                # Store the word in quiz_name to avoid UNIQUE constraint on game_number
                 cursor.execute("""
-                    UPDATE activities SET game_name = ?, quiz_name = ? 
+                    UPDATE activities SET quiz_name = ? 
                     WHERE activity_id = ?
-                """, (f"Unscramble Game", word, activity_id))
+                """, (word, activity_id))
             
             conn.commit()
             
@@ -1311,7 +1324,7 @@ def get_course_activities(course_code):
                 questions = cursor.fetchall()
                 activity_dict['questions'] = [dict(q) for q in questions]
             
-            # For Wordle games, get the word from quiz_name field (our storage hack)
+            # For Jumble games, get the word from quiz_name field (our storage hack)
             elif activity['activity_type'] == 'game':
                 cursor.execute("""
                     SELECT quiz_name as word FROM activities WHERE activity_id = ?
@@ -1336,7 +1349,7 @@ def get_course_activities(course_code):
 @app.route('/api/activities/<activity_id>/submit', methods=['POST'])
 def submit_activity(activity_id):
     """
-    Submit completed activity (quiz or wordle)
+    Submit completed activity (quiz or jumble)
     """
     try:
         data = request.get_json()
@@ -1399,7 +1412,13 @@ def submit_activity(activity_id):
                 if questions:
                     correct_count = 0
                     for i, question in enumerate(questions):
-                        if i < len(answers) and answers[i] == question['correct_answer']:
+                        # Parse correct answer to get just the answer part (not the options)
+                        correct_answer = question['correct_answer']
+                        if '|' in correct_answer:
+                            # New format: "answer|options_json" - extract just the answer
+                            correct_answer = correct_answer.split('|')[0]
+                        
+                        if i < len(answers) and answers[i] == correct_answer:
                             correct_count += 1
                     
                     score = (correct_count / len(questions)) * 100
@@ -1415,10 +1434,10 @@ def submit_activity(activity_id):
             
             elif activity['activity_type'] == 'game':  # Unscramble
                 # Handle unscramble submission
-                attempts = data.get('wordle_attempts', [])
+                attempts = data.get('jumble_attempts', [])
                 
-                # Get the target word
-                target_word = activity['quiz_name']  # Using our storage hack
+                # Get the target word (prefer quiz_name, fallback to game_number)
+                target_word = activity['quiz_name'] or activity['game_number']
                 
                 # Check if they got it right
                 success = any(attempt.lower() == target_word.lower() for attempt in attempts)
@@ -1426,13 +1445,13 @@ def submit_activity(activity_id):
                 score = 100 if success else 0
                 
                 response_data = {
-                    'wordle_success': success,
+                    'jumble_success': success,
                     'attempts_used': len(attempts),
                     'correct_word': target_word,
                     'max_attempts': 3
                 }
                 
-                # Store wordle attempts as JSON
+                # Store jumble attempts as JSON
                 student_response = json.dumps({
                     'attempts': attempts,
                     'target_word': target_word,
@@ -1502,9 +1521,64 @@ def get_activity_details(activity_id):
             """, (activity_id,))
             
             questions = cursor.fetchall()
-            activity_dict['questions'] = [dict(q) for q in questions]
+            parsed_questions = []
+            
+            for q in questions:
+                question_data = dict(q)
+                
+                # Parse options for multiple choice questions
+                if q['quest_type'] == 'multiple_choice':
+                    print(f"Processing multiple choice question: {q['quest_id']}")
+                    print(f"Correct answer: {q['correct_answer']}")
+                    
+                    if '|' in q['correct_answer']:
+                        # New format: "answer|options_json"
+                        print("Using new format with stored options")
+                        try:
+                            parts = q['correct_answer'].split('|', 1)
+                            question_data['correct_answer'] = parts[0]
+                            question_data['options'] = json.loads(parts[1])
+                            print(f"Parsed options: {question_data['options']}")
+                        except (json.JSONDecodeError, IndexError):
+                            # Fallback if parsing fails
+                            print("Failed to parse stored options, using empty array")
+                            question_data['options'] = []
+                    else:
+                        # Old format: just the correct answer, generate basic options
+                        print("Using old format, generating options")
+                        correct_answer = q['correct_answer'] or ''
+                        question_data['correct_answer'] = correct_answer
+                        
+                        # Generate basic options based on the correct answer
+                        if correct_answer in ['True', 'False']:
+                            question_data['options'] = ['True', 'False']
+                        elif correct_answer in ['Yes', 'No']:
+                            question_data['options'] = ['Yes', 'No']
+                        elif correct_answer and correct_answer.isdigit():
+                            num = int(correct_answer)
+                            question_data['options'] = [str(num), str(num + 1), str(num - 1), '0']
+                        elif correct_answer:
+                            # Generic options with the correct answer
+                            question_data['options'] = [correct_answer, 'A', 'B', 'C']
+                        else:
+                            # Fallback if no correct answer
+                            question_data['options'] = ['A', 'B', 'C', 'D']
+                        
+                        print(f"Generated options: {question_data['options']}")
+                else:
+                    question_data['options'] = []
+                
+                parsed_questions.append(question_data)
+            
+            activity_dict['questions'] = parsed_questions
+            
+            # Debug: Print the final parsed questions
+            print(f"Final parsed questions for activity {activity['activity_id']}:")
+            for q in parsed_questions:
+                if q.get('quest_type') == 'multiple_choice':
+                    print(f"  Question {q.get('quest_id')}: correct_answer='{q.get('correct_answer')}', options={q.get('options')}")
         
-        # For Wordle games, get the word
+        # For Jumble games, get the word
         elif activity['activity_type'] == 'game':
             activity_dict['word'] = activity['quiz_name']  # Using our storage hack
         
@@ -1667,7 +1741,9 @@ def daily_attendance_report():
         # Get all activities in the date range
         cursor.execute(
             """
-            SELECT activity_id, name, date_of_activity, activity_type
+            SELECT activity_id, 
+                   CASE WHEN activity_type = 'game' THEN game_name ELSE quiz_name END as name,
+                   date_of_activity, activity_type
             FROM activities 
             WHERE course_code = ? 
             AND date(date_of_activity) >= date(?) 
@@ -1721,7 +1797,7 @@ def daily_attendance_report():
         daily_attendance = {}
         for date_str, day_activities in daily_activities.items():
             daily_attendance[date_str] = {
-                'activities': day_activities,
+                'activities': [dict(activity) for activity in day_activities],
                 'student_attendance': {}
             }
             
@@ -1911,6 +1987,168 @@ def student_stats():
     finally:
         conn.close()
 
+# NEW: Overall student attendance across all courses
+@app.route('/api/reports/student-overall-attendance')
+def student_overall_attendance():
+    student_number = request.args.get('student_number')
+    
+    if not student_number:
+        return jsonify({'error': 'student_number is required'}), 400
+    
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get all courses the student is enrolled in
+        cursor.execute("""
+            SELECT DISTINCT course_code 
+            FROM enrollments 
+            WHERE student_number = ?
+        """, (student_number,))
+        courses = cursor.fetchall()
+        
+        if not courses:
+            return jsonify({
+                'student_number': student_number,
+                'overall_attendance_percentage': 0,
+                'courses_attendance': [],
+                'total_courses': 0
+            }), 200
+        
+        courses_attendance = []
+        total_attended = 0
+        total_activities = 0
+        
+        for course in courses:
+            course_code = course['course_code']
+            
+            # Get total activities for this course
+            cursor.execute("""
+                SELECT COUNT(*) as total
+                FROM activities 
+                WHERE course_code = ?
+            """, (course_code,))
+            course_total = cursor.fetchone()[0]
+            
+            # Get completed activities for this course
+            cursor.execute("""
+                SELECT COUNT(DISTINCT a.activity_id) as completed
+                FROM activities a
+                JOIN attendance att ON a.activity_id = att.activity_id
+                WHERE a.course_code = ? AND att.student_number = ?
+            """, (course_code, student_number))
+            course_completed = cursor.fetchone()[0]
+            
+            course_attendance = (course_completed / course_total * 100) if course_total > 0 else 0
+            courses_attendance.append({
+                'course_code': course_code,
+                'attendance_percentage': round(course_attendance, 1),
+                'activities_completed': course_completed,
+                'total_activities': course_total
+            })
+            
+            total_attended += course_completed
+            total_activities += course_total
+        
+        overall_attendance = (total_attended / total_activities * 100) if total_activities > 0 else 0
+        
+        return jsonify({
+            'student_number': student_number,
+            'overall_attendance_percentage': round(overall_attendance, 1),
+            'courses_attendance': courses_attendance,
+            'total_courses': len(courses),
+            'total_activities_completed': total_attended,
+            'total_activities_available': total_activities
+        }), 200
+        
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+# NEW: Course statistics for lecturers (average attendance across all students)
+@app.route('/api/reports/course-statistics')
+def course_statistics():
+    course_code = request.args.get('course_code')
+    
+    if not course_code:
+        return jsonify({'error': 'course_code is required'}), 400
+    
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get all students enrolled in this course
+        cursor.execute("""
+            SELECT student_number 
+            FROM enrollments 
+            WHERE course_code = ?
+        """, (course_code,))
+        students = cursor.fetchall()
+        
+        if not students:
+            return jsonify({
+                'course_code': course_code,
+                'average_attendance_percentage': 0,
+                'total_students': 0,
+                'total_activities': 0
+            }), 200
+        
+        # Get total activities for this course
+        cursor.execute("""
+            SELECT COUNT(*) as total
+            FROM activities 
+            WHERE course_code = ?
+        """, (course_code,))
+        total_activities = cursor.fetchone()[0]
+        
+        if total_activities == 0:
+            return jsonify({
+                'course_code': course_code,
+                'average_attendance_percentage': 0,
+                'total_students': len(students),
+                'total_activities': 0
+            }), 200
+        
+        # Calculate attendance for each student
+        student_attendances = []
+        for student in students:
+            student_number = student['student_number']
+            
+            # Get completed activities for this student
+            cursor.execute("""
+                SELECT COUNT(DISTINCT a.activity_id) as completed
+                FROM activities a
+                JOIN attendance att ON a.activity_id = att.activity_id
+                WHERE a.course_code = ? AND att.student_number = ?
+            """, (course_code, student_number))
+            completed = cursor.fetchone()[0]
+            
+            attendance_percentage = (completed / total_activities * 100) if total_activities > 0 else 0
+            student_attendances.append(attendance_percentage)
+        
+        # Calculate average attendance
+        average_attendance = sum(student_attendances) / len(student_attendances) if student_attendances else 0
+        
+        return jsonify({
+            'course_code': course_code,
+            'average_attendance_percentage': round(average_attendance, 1),
+            'total_students': len(students),
+            'total_activities': total_activities,
+            'student_attendances': [round(att, 1) for att in student_attendances]
+        }), 200
+        
+    except sqlite3.Error as e:
+        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
+    finally:
+        conn.close()
+
 # NEW: Activity completion status for a student
 @app.route('/api/activities/<activity_id>/completion-status/<student_number>', methods=['GET'])
 def get_activity_completion_status(activity_id, student_number):
@@ -2017,7 +2255,7 @@ def get_quiz_answers(activity_id):
         # Get questions and correct answers
         cursor.execute(
             """
-            SELECT quest_text, correct_answer
+            SELECT quest_text, quest_type, correct_answer
             FROM questions
             WHERE activity_id = ?
             ORDER BY quest_id
@@ -2030,15 +2268,46 @@ def get_quiz_answers(activity_id):
         questions_out = []
         for idx, q in enumerate(questions):
             student_ans = student_answers[idx] if idx < len(student_answers) else None
-            is_correct = (student_ans == q['correct_answer'])
+            
+            # Parse correct answer to get just the answer part (not the options)
+            correct_answer = q['correct_answer']
+            options = []
+            
+            if '|' in correct_answer:
+                # New format: "answer|options_json" - extract both answer and options
+                try:
+                    parts = correct_answer.split('|', 1)
+                    correct_answer = parts[0]
+                    options = json.loads(parts[1])
+                except (json.JSONDecodeError, IndexError):
+                    # Fallback if parsing fails
+                    options = []
+            else:
+                # Old format: just the correct answer, generate basic options
+                if q['quest_type'] == 'multiple_choice':
+                    if correct_answer in ['True', 'False']:
+                        options = ['True', 'False']
+                    elif correct_answer in ['Yes', 'No']:
+                        options = ['Yes', 'No']
+                    elif correct_answer and correct_answer.isdigit():
+                        num = int(correct_answer)
+                        options = [str(num), str(num + 1), str(num - 1), '0']
+                    elif correct_answer:
+                        options = [correct_answer, 'A', 'B', 'C']
+                    else:
+                        options = ['A', 'B', 'C', 'D']
+            
+            is_correct = (student_ans == correct_answer)
             if is_correct:
                 correct += 1
             questions_out.append({
                 'question_number': idx + 1,
                 'question_text': q['quest_text'],
-                'correct_answer': q['correct_answer'],
+                'quest_type': q['quest_type'],
+                'correct_answer': correct_answer,  # Use the parsed answer, not the raw format
                 'student_answer': student_ans,
-                'is_correct': is_correct
+                'is_correct': is_correct,
+                'options': options
             })
         score_pct = (correct / total) * 100 if total > 0 else 0
         return jsonify({
@@ -2052,6 +2321,104 @@ def get_quiz_answers(activity_id):
         return jsonify({'error': f'Database query failed: {str(e)}'}), 500
     finally:
         conn.close()
+
+def recalculate_quiz_scores(activity_id, cursor):
+    """
+    Recalculate all student scores for a quiz when answers are changed
+    """
+    try:
+        # Get all student submissions for this activity
+        cursor.execute("""
+            SELECT student_number, student_response, id 
+            FROM attendance 
+            WHERE activity_id = ? AND student_response IS NOT NULL
+        """, (activity_id,))
+        
+        submissions = cursor.fetchall()
+        
+        # Get the new correct answers
+        cursor.execute("""
+            SELECT correct_answer FROM questions 
+            WHERE activity_id = ? ORDER BY quest_id
+        """, (activity_id,))
+        
+        correct_answers = [row['correct_answer'] for row in cursor.fetchall()]
+        
+        if not correct_answers:
+            return  # No questions to recalculate
+        
+        # Recalculate each submission
+        for submission in submissions:
+            try:
+                student_answers = json.loads(submission['student_response']) if submission['student_response'] else []
+                
+                # Calculate new score
+                correct_count = 0
+                for i, correct_answer in enumerate(correct_answers):
+                    # Parse correct answer to get just the answer part (not the options)
+                    parsed_answer = correct_answer
+                    if '|' in correct_answer:
+                        # New format: "answer|options_json" - extract just the answer
+                        parsed_answer = correct_answer.split('|')[0]
+                    
+                    if i < len(student_answers) and student_answers[i] == parsed_answer:
+                        correct_count += 1
+                
+                new_score = (correct_count / len(correct_answers)) * 100
+                
+                # Update the score in the database
+                cursor.execute("""
+                    UPDATE attendance 
+                    SET score = ? 
+                    WHERE id = ?
+                """, (new_score, submission['id']))
+                
+            except (json.JSONDecodeError, IndexError) as e:
+                # Skip invalid submissions
+                print(f"Warning: Could not recalculate score for submission {submission['id']}: {e}")
+                continue
+                
+    except Exception as e:
+        print(f"Error recalculating quiz scores: {e}")
+
+def recalculate_jumble_scores(activity_id, cursor, new_target_word):
+    """
+    Recalculate all student scores for a jumble game when the target word changes
+    """
+    try:
+        # Get all student submissions for this activity
+        cursor.execute("""
+            SELECT student_number, student_response, id 
+            FROM attendance 
+            WHERE activity_id = ? AND student_response IS NOT NULL
+        """, (activity_id,))
+        
+        submissions = cursor.fetchall()
+        
+        # Recalculate each submission
+        for submission in submissions:
+            try:
+                response_data = json.loads(submission['student_response']) if submission['student_response'] else {}
+                attempts = response_data.get('jumble_attempts', [])
+                
+                # Check if any attempt matches the new target word
+                success = any(attempt.lower() == new_target_word.lower() for attempt in attempts)
+                new_score = 100 if success else 0
+                
+                # Update the score in the database
+                cursor.execute("""
+                    UPDATE attendance 
+                    SET score = ? 
+                    WHERE id = ?
+                """, (new_score, submission['id']))
+                
+            except (json.JSONDecodeError, KeyError) as e:
+                # Skip invalid submissions
+                print(f"Warning: Could not recalculate jumble score for submission {submission['id']}: {e}")
+                continue
+                
+    except Exception as e:
+        print(f"Error recalculating jumble scores: {e}")
 
 # NEW: Edit activity and Reopen activity
 @app.route('/api/activities/<activity_id>', methods=['PUT'])
@@ -2073,7 +2440,11 @@ def edit_activity(activity_id):
         activity_params = []
         
         if 'name' in data:
-            activity_updates.append('name = ?')
+            # Update the correct name field based on activity type
+            if act['activity_type'] == 'quiz':
+                activity_updates.append('quiz_name = ?')
+            else:  # game
+                activity_updates.append('game_name = ?')
             activity_params.append(data['name'])
         
         if 'date_of_activity' in data:
@@ -2085,7 +2456,7 @@ def edit_activity(activity_id):
             activity_params.append(activity_id)
             cursor.execute(sql, tuple(activity_params))
 
-        # Update specific activity type tables
+        # Update specific activity type fields in the activities table
         if act['activity_type'] == 'quiz':
             quiz_updates = []
             quiz_params = []
@@ -2099,7 +2470,7 @@ def edit_activity(activity_id):
                 quiz_params.append(int(data['number_of_questions']))
 
             if quiz_updates:
-                sql = f"UPDATE quizzes SET {', '.join(quiz_updates)} WHERE activity_id = ?"
+                sql = f"UPDATE activities SET {', '.join(quiz_updates)} WHERE activity_id = ?"
                 quiz_params.append(activity_id)
                 cursor.execute(sql, tuple(quiz_params))
 
@@ -2108,13 +2479,26 @@ def edit_activity(activity_id):
                 cursor.execute("DELETE FROM questions WHERE activity_id = ?", (activity_id,))
                 for i, q in enumerate(data['questions']):
                     quest_id = f"Q{activity_id}{i}"
-                    options = q.get('options', [])
+                    # Store options as JSON for multiple choice questions
+                    if q.get('type') == 'multiple_choice' and 'options' in q and q.get('options'):
+                        # Filter out empty options
+                        valid_options = [opt for opt in q.get('options', []) if opt and opt.strip()]
+                        if valid_options:
+                            options_json = json.dumps(valid_options)
+                            correct_answer = q.get('answer', '')
+                            # Store as: "answer|options_json"
+                            combined_answer = f"{correct_answer}|{options_json}"
+                        else:
+                            combined_answer = q.get('answer', '')
+                    else:
+                        combined_answer = q.get('answer', '')
+                    
                     cursor.execute(
                         """
-                        INSERT INTO questions (quest_id, activity_id, quest_text, quest_type, correct_answer, options)
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        INSERT INTO questions (quest_id, activity_id, quest_text, quest_type, correct_answer)
+                        VALUES (?, ?, ?, ?, ?)
                         """,
-                        (quest_id, activity_id, q.get('text',''), q.get('type','multiple_choice'), q.get('answer',''), json.dumps(options))
+                        (quest_id, activity_id, q.get('text',''), q.get('type','multiple_choice'), combined_answer)
                     )
         else:  # unscramble/game
             game_updates = []
@@ -2130,7 +2514,8 @@ def edit_activity(activity_id):
                     return jsonify({'error': 'Word must be 3-15 letters long'}), 400
                 if not word.isalpha():
                     return jsonify({'error': 'Word must contain only letters'}), 400
-                game_updates.append('game_number = ?')  # Store word in game_number field
+                # Store the jumble word in quiz_name to avoid UNIQUE constraint on game_number
+                game_updates.append('quiz_name = ?')
                 game_params.append(word)
 
             if game_updates:
@@ -2138,10 +2523,55 @@ def edit_activity(activity_id):
                 game_params.append(activity_id)
                 cursor.execute(sql, tuple(game_params))
 
+        # If quiz questions were updated, recalculate all student scores
+        if act['activity_type'] == 'quiz' and 'questions' in data:
+            recalculate_quiz_scores(activity_id, cursor)
+        
+        # If jumble word was updated, recalculate all student scores
+        elif act['activity_type'] == 'game' and 'word' in data:
+            recalculate_jumble_scores(activity_id, cursor, data['word'])
+        
         conn.commit()
         return jsonify({'message': 'Activity updated'}), 200
     except sqlite3.Error as e:
         return jsonify({'error': f'Database error: {str(e)}'}), 500
+    finally:
+        conn.close()
+
+# NEW: Manual score recalculation endpoint
+@app.route('/api/activities/<activity_id>/recalculate-scores', methods=['POST'])
+def recalculate_activity_scores(activity_id):
+    """
+    Manually recalculate all student scores for an activity
+    Useful when answers are changed or for data integrity
+    """
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify({'error': 'Database connection failed'}), 500
+    
+    try:
+        cursor = conn.cursor()
+        
+        # Get activity type
+        cursor.execute("SELECT activity_type FROM activities WHERE activity_id = ?", (activity_id,))
+        activity = cursor.fetchone()
+        if not activity:
+            return jsonify({'error': 'Activity not found'}), 404
+        
+        if activity['activity_type'] == 'quiz':
+            recalculate_quiz_scores(activity_id, cursor)
+        elif activity['activity_type'] == 'game':
+            # Get the current target word
+            cursor.execute("SELECT quiz_name FROM activities WHERE activity_id = ?", (activity_id,))
+            target_word = cursor.fetchone()['quiz_name']
+            if target_word:
+                recalculate_jumble_scores(activity_id, cursor, target_word)
+        
+        conn.commit()
+        return jsonify({'message': 'Scores recalculated successfully'}), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Failed to recalculate scores: {str(e)}'}), 500
     finally:
         conn.close()
 
@@ -2164,16 +2594,21 @@ def get_activity_edit_details(activity_id):
         if not activity:
             print(f"DEBUG: Activity not found for ID: {activity_id}")
             # Let's see what activities exist
-            cursor.execute("SELECT activity_id, name FROM activities LIMIT 5")
+            cursor.execute("SELECT activity_id, CASE WHEN activity_type = 'game' THEN game_name ELSE quiz_name END as name FROM activities LIMIT 5")
             activities = cursor.fetchall()
             print(f"DEBUG: Available activities: {[a['activity_id'] for a in activities]}")
             return jsonify({'error': 'Activity not found'}), 404
         
+        # Format date for HTML date input (YYYY-MM-DD)
+        date_str = activity['date_of_activity']
+        if date_str and ' ' in date_str:
+            date_str = date_str.split(' ')[0]  # Remove time part
+        
         result = {
             'activity_id': activity['activity_id'],
-            'name': activity['name'],
+            'name': activity['game_name'] if activity['activity_type'] == 'game' else activity['quiz_name'],
             'activity_type': activity['activity_type'],
-            'date_of_activity': activity['date_of_activity'],
+            'date_of_activity': date_str,
             'course_code': activity['course_code']
         }
         
@@ -2211,7 +2646,8 @@ def get_activity_edit_details(activity_id):
         else:  # unscramble/game
             # Game details are stored directly in activities table
             result['game_name'] = activity['game_name']
-            result['word'] = activity['game_number']  # This stores the word for unscramble games
+            # Prefer quiz_name (new storage), fallback to game_number (legacy), default to 'JUMBLE'
+            result['word'] = activity['quiz_name'] or activity['game_number'] or 'JUMBLE'
         
         return jsonify(result), 200
         
@@ -2485,10 +2921,10 @@ def populate_test_data():
                     quest_id = f"Q{activity_id}{j}"
                     cursor.execute(
                         """INSERT OR REPLACE INTO questions 
-                           (quest_id, activity_id, quest_text, quest_type, correct_answer, options) 
-                           VALUES (?, ?, ?, ?, ?, ?)""",
+                           (quest_id, activity_id, quest_text, quest_type, correct_answer) 
+                           VALUES (?, ?, ?, ?, ?)""",
                         (quest_id, activity_id, question['text'], question['type'], 
-                         question['answer'], json.dumps(question['options']))
+                         question['answer'])
                     )
             else:
                 # Unscramble game data is already stored in activities table
