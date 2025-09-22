@@ -1,4 +1,4 @@
-/* LecturerTools.css - Updated with Wordle support */
+/* LecturerTools.css - Updated with Jumble support */
 .lecturer-tools-container {
   max-width: 1200px;
   margin: 0 auto;
@@ -34,6 +34,7 @@
   display: flex;
   gap: 15px;
   margin-bottom: 30px;
+  justify-content: center;
 }
 
 .action-btn {
@@ -221,8 +222,8 @@
   border-style: solid;
 }
 
-/* Wordle Section Styles */
-.wordle-section {
+/* Jumble Section Styles */
+.jumble-section {
   margin: 25px 0;
   padding: 25px;
   background-color: #fff3e0;
@@ -230,7 +231,7 @@
   border-left: 4px solid #f57c00;
 }
 
-.wordle-section h4 {
+.jumble-section h4 {
   margin-top: 0;
   margin-bottom: 15px;
   color: #2c3e50;
@@ -240,7 +241,7 @@
   gap: 10px;
 }
 
-.wordle-section .info-note {
+.jumble-section .info-note {
   background-color: #e8f4fd;
   border-left: 3px solid #f57c00;
 }
@@ -395,7 +396,7 @@ tr:last-child td {
   font-size: 12px;
 }
 
-.activity-type-wordle {
+.activity-type-jumble {
   background-color: #fff3e0;
   color: #f57c00;
   padding: 4px 8px;
@@ -443,7 +444,7 @@ tr:last-child td {
   }
   
   .quiz-questions,
-  .wordle-section {
+  .jumble-section {
     padding: 15px;
   }
   
@@ -477,7 +478,7 @@ tr:last-child td {
 
 @media (max-width: 480px) {
   .quiz-questions,
-  .wordle-section {
+  .jumble-section {
     padding: 15px;
   }
   

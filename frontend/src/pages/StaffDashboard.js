@@ -10,10 +10,17 @@ function StaffDashboard({ onNavigate }) {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [courseStats, setCourseStats] = useState({});
 
   useEffect(() => {
     fetchCourses();
   }, []);
+
+  useEffect(() => {
+    if (courses.length > 0) {
+      fetchCourseStatistics();
+    }
+  }, [courses]);
 
   const fetchCourses = async () => {
     try {
@@ -45,6 +52,23 @@ function StaffDashboard({ onNavigate }) {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchCourseStatistics = async () => {
+    const stats = {};
+    for (const course of courses) {
+      try {
+        const response = await axios.get(`http://localhost:5000/api/reports/course-statistics?course_code=${course.course_code}`);
+        stats[course.course_code] = response.data;
+      } catch (err) {
+        console.error(`Error fetching stats for ${course.course_code}:`, err);
+        stats[course.course_code] = {
+          average_attendance_percentage: 0,
+          total_students: course.students || 0
+        };
+      }
+    }
+    setCourseStats(stats);
   };
 
   const handleCourseSelect = (course) => {
@@ -95,15 +119,21 @@ function StaffDashboard({ onNavigate }) {
         {/* Courses Grid */}
         {courses.length > 0 ? (
           <div className="staff-courses-grid">
-            {courses.map(course => (
-              <CourseCard
-                key={course.course_code}
-                course={course}
-                userType={user.user_type}
-                onViewDetails={handleCourseSelect}
-                onCreateActivity={handleCreateActivity}
-              />
-            ))}
+            {courses.map(course => {
+              const stats = courseStats[course.course_code];
+              return (
+                <CourseCard
+                  key={course.course_code}
+                  course={{
+                    ...course,
+                    average_attendance: stats ? `${stats.average_attendance_percentage}%` : '0%'
+                  }}
+                  userType={user.user_type}
+                  onViewDetails={handleCourseSelect}
+                  onCreateActivity={handleCreateActivity}
+                />
+              );
+            })}
           </div>
         ) : (
           !loading && !error && (
@@ -133,9 +163,18 @@ function StaffDashboard({ onNavigate }) {
             </div>
 
             <div className="staff-stat-card">
-              <h4>Recent Activities</h4>
-              <p className="staff-stat-number">3</p>
-              <p>Activities in the last week</p>
+              <h4>Average Attendance</h4>
+              <p className="staff-stat-number">
+                {Object.keys(courseStats).length > 0 
+                  ? `${Math.round(
+                      Object.values(courseStats).reduce((sum, stats) => 
+                        sum + (stats.average_attendance_percentage || 0), 0
+                      ) / Object.keys(courseStats).length
+                    )}%`
+                  : '0%'
+                }
+              </p>
+              <p>Across all courses</p>
             </div>
           </div>
         </div>

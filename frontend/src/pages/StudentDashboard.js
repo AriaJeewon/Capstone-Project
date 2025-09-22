@@ -11,10 +11,14 @@ function StudentDashboard({ onNavigate }) {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [attendanceData, setAttendanceData] = useState(null);
 
   useEffect(() => {
     fetchCourses();
-  }, []);
+    if (user?.student_number) {
+      fetchAttendanceData();
+    }
+  }, [user]);
 
   const fetchCourses = async () => {
     try {
@@ -34,24 +38,35 @@ function StudentDashboard({ onNavigate }) {
         { 
           course_code: 'CS101', 
           course_name: 'Introduction to Computer Science',
-          lecturer_name: 'Dr. Smith',
-          attendance: '85%'
+          lecturer_name: 'Dr. Smith'
         },
         { 
           course_code: 'CS201', 
           course_name: 'Data Structures',
-          lecturer_name: 'Prof. Jones', 
-          attendance: '92%'
+          lecturer_name: 'Prof. Jones'
         },
         { 
           course_code: 'MATH201', 
           course_name: 'Statistics',
-          lecturer_name: 'Dr. Brown', 
-          attendance: '78%'
+          lecturer_name: 'Dr. Brown'
         }
       ]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchAttendanceData = async () => {
+    try {
+      const response = await axios.get(`http://localhost:5000/api/reports/student-overall-attendance?student_number=${user.student_number}`);
+      setAttendanceData(response.data);
+    } catch (err) {
+      console.error('Error fetching attendance data:', err);
+      // Set fallback data
+      setAttendanceData({
+        overall_attendance_percentage: 0,
+        courses_attendance: []
+      });
     }
   };
 
@@ -98,14 +113,24 @@ function StudentDashboard({ onNavigate }) {
         {/* Courses Grid */}
         {courses.length > 0 ? (
           <div className="student-courses-grid">
-            {courses.map(course => (
-              <CourseCard
-                key={course.course_code}
-                course={course}
-                userType={user.user_type}
-                onViewDetails={handleCourseSelect}
-              />
-            ))}
+            {courses.map(course => {
+              // Find attendance data for this course
+              const courseAttendance = attendanceData?.courses_attendance?.find(
+                ca => ca.course_code === course.course_code
+              );
+              
+              return (
+                <CourseCard
+                  key={course.course_code}
+                  course={{
+                    ...course,
+                    attendance: courseAttendance ? `${courseAttendance.attendance_percentage}%` : '0%'
+                  }}
+                  userType={user.user_type}
+                  onViewDetails={handleCourseSelect}
+                />
+              );
+            })}
           </div>
         ) : (
           !loading && !error && (
@@ -122,7 +147,9 @@ function StudentDashboard({ onNavigate }) {
           <div className="stats-grid">
             <div className="stat-card">
               <h4>📊 Overall Attendance</h4>
-              <p className="stat-number">85%</p>
+              <p className="stat-number">
+                {attendanceData ? `${attendanceData.overall_attendance_percentage}%` : '0%'}
+              </p>
               <p>Average across all courses</p>
             </div>
 

@@ -319,18 +319,18 @@
   box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
 }
 
-/* Wordle Styles */
-.wordle-section {
+/* Jumble Styles */
+.jumble-section {
   margin-top: 20px;
 }
 
-.wordle-section h4 {
+.jumble-section h4 {
   margin-bottom: 20px;
   color: #2c3e50;
   font-size: 20px;
 }
 
-.wordle-info {
+.jumble-info {
   background: #e8f4fd;
   padding: 15px;
   border-radius: 8px;
@@ -338,12 +338,12 @@
   border-left: 4px solid #007bff;
 }
 
-.wordle-info p {
+.jumble-info p {
   margin: 5px 0;
   font-size: 14px;
 }
 
-.wordle-grid {
+.jumble-grid {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -351,12 +351,12 @@
   max-width: 400px;
 }
 
-.wordle-row {
+.jumble-row {
   display: flex;
   gap: 8px;
 }
 
-.wordle-cell {
+.jumble-cell {
   width: 50px;
   height: 50px;
   border: 2px solid #ddd;
@@ -371,41 +371,41 @@
   transition: all 0.3s ease;
 }
 
-.wordle-cell.correct {
+.jumble-cell.correct {
   background-color: #28a745;
   border-color: #28a745;
   color: white;
 }
 
-.wordle-cell.present {
+.jumble-cell.present {
   background-color: #ffc107;
   border-color: #ffc107;
   color: white;
 }
 
-.wordle-cell.absent {
+.jumble-cell.absent {
   background-color: #6c757d;
   border-color: #6c757d;
   color: white;
 }
 
-.wordle-cell.current {
+.jumble-cell.current {
   border-color: #007bff;
   background-color: #e3f2fd;
 }
 
-.wordle-cell.empty {
+.jumble-cell.empty {
   background-color: #f8f9fa;
 }
 
-.wordle-input {
+.jumble-input {
   display: flex;
   gap: 15px;
   margin: 20px 0;
   align-items: center;
 }
 
-.wordle-input input {
+.jumble-input input {
   flex: 1;
   padding: 12px;
   border: 2px solid #e1e5e9;
@@ -416,13 +416,13 @@
   font-weight: bold;
 }
 
-.wordle-input input:focus {
+.jumble-input input:focus {
   outline: none;
   border-color: #007bff;
   box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
 }
 
-.wordle-legend {
+.jumble-legend {
   display: flex;
   gap: 20px;
   margin: 20px 0;
@@ -522,22 +522,22 @@
     flex-direction: column;
   }
   
-  .wordle-grid {
+  .jumble-grid {
     max-width: 100%;
   }
   
-  .wordle-cell {
+  .jumble-cell {
     width: 40px;
     height: 40px;
     font-size: 16px;
   }
   
-  .wordle-input {
+  .jumble-input {
     flex-direction: column;
     align-items: stretch;
   }
   
-  .wordle-legend {
+  .jumble-legend {
     justify-content: center;
   }
   
@@ -552,7 +552,7 @@
 }
 
 @media (max-width: 480px) {
-  .wordle-cell {
+  .jumble-cell {
     width: 35px;
     height: 35px;
     font-size: 14px;
@@ -566,7 +566,7 @@
     padding: 15px;
   }
   
-  .wordle-info {
+  .jumble-info {
     padding: 12px;
   }
   

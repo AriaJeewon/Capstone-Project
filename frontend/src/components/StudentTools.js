@@ -1,10 +1,39 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import CompletedActivities from './CompletedActivities';
 import './StudentTools.css';
 
-function StudentTools({ courseCode }) {
+
+function StudentTools({ courseCode, onActivitiesChange }) {
   const { user } = useAuth();
+  
+  // Helper function to format date as dd/mm/yyyy
+  const formatDate = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    const day = date.getDate().toString().padStart(2, '0');
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
+  };
+
+  // Helper function to check if activity is closed (only after midnight of the activity date)
+  const isActivityClosed = (dateString) => {
+    if (!dateString) return false;
+    
+    const activityDate = new Date(dateString);
+    const today = new Date();
+    
+    // Set both dates to midnight for accurate comparison
+    const activityMidnight = new Date(activityDate.getFullYear(), activityDate.getMonth(), activityDate.getDate());
+    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    
+    // Activity is closed only if today is after the activity date
+    return todayMidnight > activityMidnight;
+  };
+
+  
   const [activities, setActivities] = useState([]);
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [password, setPassword] = useState('');
@@ -16,7 +45,7 @@ function StudentTools({ courseCode }) {
   // Quiz state
   const [quizAnswers, setQuizAnswers] = useState([]);
   
-  // Unscramble state (replaces Wordle)
+  // Unscramble state (replaces Jumble)
   const [unscrambleAttempts, setUnscrambleAttempts] = useState([]);
   const [currentUnscrambleGuess, setCurrentUnscrambleGuess] = useState('');
   const [scrambledWord, setScrambledWord] = useState('');
@@ -26,6 +55,10 @@ function StudentTools({ courseCode }) {
   const [completionStatus, setCompletionStatus] = useState({});
   const [showQuizAnswers, setShowQuizAnswers] = useState(false);
   const [quizAnswersData, setQuizAnswersData] = useState(null);
+  const [showAnswersModal, setShowAnswersModal] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     if (courseCode) {
@@ -34,16 +67,27 @@ function StudentTools({ courseCode }) {
     }
   }, [courseCode]);
 
+  // Check for closed activities every minute
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (courseCode) {
+        fetchActivities(); // This will update the closed status
+      }
+    }, 60000); // Check every minute
+
+    return () => clearInterval(interval);
+  }, [courseCode]);
+
   // Check completion status for each activity when list/user changes
   useEffect(() => {
-    if (activities.length > 0 && user?.student_number) {
+    if (activities && activities.length > 0 && user?.student_number) {
       checkAllCompletionStatus();
     }
   }, [activities, user?.student_number]);
 
   const checkAllCompletionStatus = async () => {
     const statusMap = {};
-    for (const activity of activities) {
+    for (const activity of (activities || [])) {
       try {
         const response = await axios.get(
           `http://localhost:5000/api/activities/${activity.activity_id}/completion-status/${user.student_number}`
@@ -76,7 +120,30 @@ function StudentTools({ courseCode }) {
   const fetchActivities = async () => {
     try {
       const response = await axios.get(`http://localhost:5000/api/activities/course/${courseCode}`);
-      setActivities(response.data.activities || []);
+      const activities = response.data.activities || [];
+      
+      // Filter out null/undefined activities and ensure they have required properties
+      const validActivities = activities.filter(activity => 
+        activity && 
+        activity.activity_id && 
+        activity.activity_type &&
+        (activity.quiz_name || activity.game_name)
+      );
+      
+      // Sort activities by date (most recent first)
+      const sortedActivities = validActivities.sort((a, b) => {
+        const dateA = a.date_of_activity ? new Date(a.date_of_activity) : new Date(0);
+        const dateB = b.date_of_activity ? new Date(b.date_of_activity) : new Date(0);
+        
+        // Handle invalid dates
+        if (isNaN(dateA.getTime()) && isNaN(dateB.getTime())) return 0;
+        if (isNaN(dateA.getTime())) return 1; // Put invalid dates at the end
+        if (isNaN(dateB.getTime())) return -1;
+        
+        return dateB - dateA; // Most recent first
+      });
+      
+      setActivities(sortedActivities || []);
     } catch (error) {
       console.error('Error fetching activities:', error);
       setActivities([]);
@@ -95,6 +162,7 @@ function StudentTools({ courseCode }) {
       setCompletedActivities(new Set());
     }
   };
+
 
   const handleVerifyPassword = async () => {
     if (!selectedActivity || !password) {
@@ -188,6 +256,9 @@ function StudentTools({ courseCode }) {
         return;
       }
 
+      // Set submitting state to disable button
+      setIsSubmitting(true);
+
       const submission = {
         student_number: user.student_number,
         activity_id: selectedActivity.activity_id
@@ -196,15 +267,15 @@ function StudentTools({ courseCode }) {
       if (selectedActivity.activity_type === 'quiz') {
         submission.answers = quizAnswers;
       } else if (selectedActivity.activity_type === 'game') {
-        submission.wordle_attempts = unscrambleAttempts; // reuse backend field
+        submission.jumble_attempts = unscrambleAttempts; // reuse backend field
       }
 
       console.log('Submitting activity with data:', submission);
 
       const response = await axios.post(`http://localhost:5000/api/activities/${selectedActivity.activity_id}/submit`, submission);
       
-      if (response.data.wordle_success !== undefined) {
-        if (response.data.wordle_success) {
+      if (response.data.jumble_success !== undefined) {
+        if (response.data.jumble_success) {
           setSubmissionStatus(`Congratulations! You solved the word in ${response.data.attempts_used} attempts!`);
         } else {
           setSubmissionStatus(`Game over! The correct word was: ${response.data.correct_word.toUpperCase()}`);
@@ -230,6 +301,11 @@ function StudentTools({ courseCode }) {
       // Refresh server-side completion status
       await checkAllCompletionStatus();
       
+      // Notify parent component to refresh activities data
+      if (onActivitiesChange) {
+        onActivitiesChange();
+      }
+      
       // Reset core state but keep answers panel available above in completed view
       resetActivity();
       
@@ -254,6 +330,7 @@ function StudentTools({ courseCode }) {
     setUnscrambleCompleted(false);
     setShowQuizAnswers(false);
     setQuizAnswersData(null);
+    setIsSubmitting(false);
   };
 
   const handleActivitySelect = (activity) => {
@@ -267,7 +344,7 @@ function StudentTools({ courseCode }) {
     try {
       const response = await axios.get(`http://localhost:5000/api/activities/${selectedActivity.activity_id}/answers?student_number=${user.student_number}`);
       setQuizAnswersData(response.data);
-      setShowQuizAnswers(true);
+      setShowAnswersModal(true);
     } catch (error) {
       setSubmissionStatus('Error loading quiz answers. Make sure you have completed this quiz.');
     }
@@ -284,11 +361,74 @@ function StudentTools({ courseCode }) {
       <div className="tools-header">
         <h2>🎯 Course Activities</h2>
         <p>Join activities for {courseCode}</p>
+        <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', marginTop: '15px' }}>
+          <button 
+            className={`action-btn ${!showCompleted ? 'active' : ''}`}
+            onClick={() => {
+              setShowCompleted(false);
+              setSelectedActivity(null);
+            }}
+            style={{
+              backgroundColor: !showCompleted ? '#ffffff' : 'rgba(255,255,255,0.2)',
+              color: !showCompleted ? '#74cc00' : '#ffffff',
+              border: '2px solid #ffffff',
+              padding: '12px 24px',
+              borderRadius: '8px',
+              fontWeight: !showCompleted ? 'bold' : 'normal',
+              cursor: 'pointer',
+              fontSize: '16px',
+              transition: 'all 0.3s ease'
+            }}
+          >
+            📚 Available Activities
+          </button>
+          <button 
+            className={`action-btn ${showCompleted ? 'active' : ''}`}
+            onClick={() => {
+              setShowCompleted(true);
+              setSelectedActivity(null);
+            }}
+            style={{
+              backgroundColor: showCompleted ? '#ffffff' : 'rgba(255,255,255,0.2)',
+              color: showCompleted ? '#74cc00' : '#ffffff',
+              border: '2px solid #ffffff',
+              padding: '12px 24px',
+              borderRadius: '8px',
+              fontWeight: showCompleted ? 'bold' : 'normal',
+              cursor: 'pointer',
+              fontSize: '16px',
+              transition: 'all 0.3s ease'
+            }}
+          >
+            📜 Past & Completed Activities
+          </button>
+        </div>
       </div>
 
-      {!selectedActivity ? (
+      {!showCompleted && !selectedActivity ? (
         <div className="activities-section">
-          <h3>Available Activities</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <h3>Available Activities</h3>
+            <button 
+              onClick={async () => {
+                console.log('Refresh button clicked');
+                await fetchActivities();
+                await fetchCompletedActivities();
+                console.log('Refresh completed');
+              }}
+              style={{
+                backgroundColor: '#007bff',
+                color: 'white',
+                border: 'none',
+                padding: '8px 16px',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                fontSize: '14px'
+              }}
+            >
+              🔄 Refresh
+            </button>
+          </div>
           
           {activities.length === 0 ? (
             <div className="no-data">
@@ -297,23 +437,49 @@ function StudentTools({ courseCode }) {
             </div>
           ) : (
             <div className="activities-grid">
-              {activities.map(activity => {
+              {(() => {
+                if (!activities || !Array.isArray(activities)) {
+                  return <div className="no-data"><p>Loading activities...</p></div>;
+                }
+                
+                const availableActivities = activities.filter(activity => {
+                  if (!activity || typeof activity !== 'object') return false;
+                  if (!activity.activity_id || !activity.activity_type) return false;
+                  
+                  const status = completionStatus[activity.activity_id] || { completed: completedActivities.has(activity.activity_id) };
+                  const isCompleted = status.completed;
+                  const isClosed = isActivityClosed(activity.date_of_activity);
+                  
+                  return !isCompleted && !isClosed;
+                });
+                
+                if (availableActivities.length === 0) {
+                  return <div className="no-data"><p>📝 No available activities.</p></div>;
+                }
+                
+                return availableActivities.map(activity => {
                 const status = completionStatus[activity.activity_id] || { completed: completedActivities.has(activity.activity_id), score: undefined };
                 const isCompleted = status.completed;
                 const activityName = activity.activity_type === 'quiz' 
                   ? activity.quiz_name 
                   : activity.game_name;
                 
+                // Check if activity is closed (after midnight of the activity date)
+                const isClosed = isActivityClosed(activity.date_of_activity);
+                
                 return (
                   <div 
                     key={activity.activity_id} 
-                    className={`activity-card ${isCompleted ? 'completed' : ''}`}
-                    onClick={() => !isCompleted && handleActivitySelect(activity)}
-                    style={{ cursor: isCompleted ? 'not-allowed' : 'pointer' }}
+                    className={`activity-card ${isCompleted ? 'completed' : isClosed ? 'closed' : 'open'}`}
+                    onClick={() => !isCompleted && !isClosed && handleActivitySelect(activity)}
+                    style={{ cursor: (isCompleted || isClosed) ? 'not-allowed' : 'pointer' }}
                   >
                     <h4>{activityName}</h4>
                     <div className="activity-type">
                       {activity.activity_type === 'quiz' ? '📝 Quiz' : '🔤 Unscramble'}
+                    </div>
+                    <div className="activity-date">
+                      📅 {formatDate(activity.date_of_activity)}
                     </div>
                     {activity.activity_type === 'quiz' && (
                       <p>{activity.questions?.length || 0} questions</p>
@@ -326,13 +492,40 @@ function StudentTools({ courseCode }) {
                         ✅ Completed{typeof status.score === 'number' ? ` (${status.score}%)` : ''}
                       </div>
                     )}
+                    {!isCompleted && isClosed && (
+                      <div className="closed-badge" style={{ 
+                        backgroundColor: '#dc3545', 
+                        color: 'white', 
+                        padding: '4px 8px', 
+                        borderRadius: '4px', 
+                        fontSize: '12px',
+                        marginTop: '8px',
+                        textAlign: 'center'
+                      }}>
+                        🔒 Closed
+                      </div>
+                    )}
+                    {!isCompleted && !isClosed && (
+                      <div className="open-badge" style={{ 
+                        backgroundColor: '#28a745', 
+                        color: 'white', 
+                        padding: '4px 8px', 
+                        borderRadius: '4px', 
+                        fontSize: '12px',
+                        marginTop: '8px',
+                        textAlign: 'center'
+                      }}>
+                        🟢 Open
+                      </div>
+                    )}
                   </div>
                 );
-              })}
+                });
+              })()}
             </div>
           )}
         </div>
-      ) : (
+      ) : !showCompleted ? (
         <div className="activity-details">
           <div className="activity-header">
             <h3>
@@ -355,53 +548,12 @@ function StudentTools({ courseCode }) {
                   <p>You have already completed this activity.</p>
                   <div className="completion-details">
                     {typeof status.score === 'number' && <p><strong>Score:</strong> {status.score}%</p>}
-                    {status.completed_at && <p><strong>Completed:</strong> {new Date(status.completed_at).toLocaleString()}</p>}
+                    {status.completed_at && <p><strong>Completed:</strong> {formatDate(status.completed_at)}</p>}
                   </div>
                   {selectedActivity.activity_type === 'quiz' && (
-                    <button onClick={handleViewQuizAnswers} className="btn-secondary">
-                      {showQuizAnswers ? 'Hide Answers' : 'View Answers'}
+                    <button onClick={handleViewQuizAnswers} className="btn-primary">
+                      📋 View Answers
                     </button>
-                  )}
-                  {showQuizAnswers && quizAnswersData && (
-                    <div className="quiz-answers-content" style={{ marginTop: 16 }}>
-                      <div className="quiz-summary" style={{ backgroundColor: '#f8f9fa', padding: '12px', borderRadius: 8, border: '1px solid #dee2e6' }}>
-                        <h5>Quiz Summary</h5>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
-                          <div style={{ textAlign: 'center' }}>
-                            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#007bff' }}>{quizAnswersData.correct_answers}</div>
-                            <div style={{ fontSize: 12, color: '#666' }}>Correct</div>
-                          </div>
-                          <div style={{ textAlign: 'center' }}>
-                            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#28a745' }}>{quizAnswersData.total_questions}</div>
-                            <div style={{ fontSize: 12, color: '#666' }}>Total Questions</div>
-                          </div>
-                          <div style={{ textAlign: 'center' }}>
-                            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#ffc107' }}>{quizAnswersData.score_percentage}%</div>
-                            <div style={{ fontSize: 12, color: '#666' }}>Score</div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="questions-answers">
-                        <h5>Question-by-Question Review</h5>
-                        {quizAnswersData.questions.map((q, index) => (
-                          <div key={index} className="question-answer" style={{ backgroundColor: q.is_correct ? '#d4edda' : '#f8d7da', border: `1px solid ${q.is_correct ? '#c3e6cb' : '#f5c6cb'}`, borderRadius: 8, padding: 12, marginBottom: 12 }}>
-                            <div style={{ marginBottom: 8 }}>
-                              <strong style={{ color: '#495057' }}>Question {q.question_number}: {q.question_text}</strong>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                              <div>
-                                <strong style={{ color: '#28a745' }}>✅ Correct Answer:</strong>
-                                <p style={{ margin: '4px 0', padding: 8, backgroundColor: 'white', borderRadius: 4 }}>{q.correct_answer}</p>
-                              </div>
-                              <div>
-                                <strong style={{ color: q.is_correct ? '#28a745' : '#dc3545' }}>{q.is_correct ? '✅' : '❌'} Your Answer:</strong>
-                                <p style={{ margin: '4px 0', padding: 8, backgroundColor: 'white', borderRadius: 4 }}>{q.student_answer || 'No answer provided'}</p>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
                   )}
                   <button onClick={resetActivity} className="btn-secondary" style={{ marginTop: 12 }}>
                     ← Back to Activities
@@ -455,19 +607,63 @@ function StudentTools({ courseCode }) {
                       <p className="question-text">
                         <strong>{index + 1}. {question.quest_text}</strong>
                       </p>
-                      {question.options ? (
-                        question.options.map((option, optIndex) => (
-                          <label key={optIndex} className="option">
-                            <input
-                              type="radio"
-                              name={`question-${index}`}
-                              value={option}
-                              checked={quizAnswers[index] === option}
-                              onChange={() => handleQuizAnswerChange(index, option)}
-                            />
-                            {option}
-                          </label>
-                        ))
+                      {question.quest_type === 'multiple_choice' ? (
+                        (() => {
+                          console.log('Multiple choice question:', question);
+                          console.log('Options:', question.options);
+                          console.log('Options length:', question.options?.length);
+                          
+                          // Ensure we always have options - generate fallback if needed
+                          let options = question.options;
+                          
+                          // Check if we're getting the raw format instead of parsed options
+                          if (!options || options.length === 0) {
+                            console.log('No options from backend, checking raw format');
+                            
+                            // Check if correct_answer contains the raw format
+                            const correctAnswer = question.correct_answer || '';
+                            if (correctAnswer.includes('|') && correctAnswer.includes('[')) {
+                              console.log('Found raw format in correct_answer, parsing manually');
+                              try {
+                                const parts = correctAnswer.split('|', 1);
+                                const optionsJson = correctAnswer.substring(parts[0].length + 1);
+                                options = JSON.parse(optionsJson);
+                                console.log('Manually parsed options:', options);
+                              } catch (e) {
+                                console.log('Failed to parse raw format, generating fallback');
+                                options = ['A', 'B', 'C', 'D'];
+                              }
+                            } else {
+                              console.log('No raw format found, generating fallback');
+                              if (correctAnswer === 'True' || correctAnswer === 'False') {
+                                options = ['True', 'False'];
+                              } else if (correctAnswer === 'Yes' || correctAnswer === 'No') {
+                                options = ['Yes', 'No'];
+                              } else if (correctAnswer && !isNaN(correctAnswer)) {
+                                const num = parseInt(correctAnswer);
+                                options = [num.toString(), (num + 1).toString(), (num - 1).toString(), '0'];
+                              } else if (correctAnswer) {
+                                options = [correctAnswer, 'A', 'B', 'C'];
+                              } else {
+                                options = ['A', 'B', 'C', 'D'];
+                              }
+                            }
+                            console.log('Final options:', options);
+                          }
+                          
+                          return options.map((option, optIndex) => (
+                            <label key={optIndex} className="option">
+                              <input
+                                type="radio"
+                                name={`question-${index}`}
+                                value={option}
+                                checked={quizAnswers[index] === option}
+                                onChange={() => handleQuizAnswerChange(index, option)}
+                              />
+                              {option}
+                            </label>
+                          ));
+                        })()
                       ) : (
                         <input
                           type="text"
@@ -482,22 +678,22 @@ function StudentTools({ courseCode }) {
                   <button 
                     onClick={handleSubmitActivity} 
                     className="btn-primary submit-btn"
-                    disabled={timeRemaining === 0}
+                    disabled={timeRemaining === 0 || isSubmitting}
                   >
-                    📝 Submit Quiz
+                    {isSubmitting ? '⏳ Submitting...' : '📝 Submit Quiz'}
                   </button>
                 </div>
               )}
 
               {selectedActivity.activity_type === 'game' && selectedActivity.word && (
-                <div className="wordle-section">
+                <div className="jumble-section">
                   <h4>🔤 Unscramble the Word (3 attempts)</h4>
-                  <div className="wordle-info">
+                  <div className="jumble-info">
                     <p><strong>Scrambled:</strong> <code style={{ fontSize: 18 }}>{scrambledWord.toUpperCase()}</code></p>
                     <p><strong>Attempts:</strong> {unscrambleAttempts.length}/3</p>
                   </div>
                   {!unscrambleCompleted && unscrambleAttempts.length < 3 && (
-                    <div className="wordle-input">
+                    <div className="jumble-input">
                       <input
                         type="text"
                         value={currentUnscrambleGuess}
@@ -519,9 +715,9 @@ function StudentTools({ courseCode }) {
                   <button 
                     onClick={handleSubmitActivity} 
                     className="btn-primary submit-btn"
-                    disabled={timeRemaining === 0 && !unscrambleCompleted}
+                    disabled={(timeRemaining === 0 && !unscrambleCompleted) || isSubmitting}
                   >
-                    ✅ Submit
+                    {isSubmitting ? '⏳ Submitting...' : '✅ Submit'}
                   </button>
                 </div>
               )}
@@ -533,6 +729,150 @@ function StudentTools({ courseCode }) {
               {submissionStatus}
             </div>
           )}
+        </div>
+      ) : null}
+
+      {showCompleted && (
+        <CompletedActivities 
+          studentNumber={user?.student_number} 
+          courseCode={courseCode} 
+        />
+      )}
+
+
+      {/* Quiz Answers Modal */}
+      {showAnswersModal && quizAnswersData && (
+        <div 
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            zIndex: 9999,
+            backdropFilter: 'blur(2px)'
+          }}
+          onClick={() => setShowAnswersModal(false)}
+        >
+          <div 
+            style={{
+              backgroundColor: 'white',
+              borderRadius: '12px',
+              padding: '24px',
+              maxWidth: '800px',
+              maxHeight: '80vh',
+              width: '90%',
+              overflow: 'auto',
+              boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px',
+              borderBottom: '2px solid #e9ecef',
+              paddingBottom: '12px'
+            }}>
+              <h3 style={{ margin: 0, color: '#495057' }}>📝 Quiz Answers Review</h3>
+              <button
+                onClick={() => setShowAnswersModal(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  color: '#6c757d',
+                  padding: '4px 8px'
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="quiz-summary" style={{ backgroundColor: '#f8f9fa', padding: '16px', borderRadius: 8, border: '1px solid #dee2e6', marginBottom: '20px' }}>
+              <h5 style={{ margin: '0 0 12px 0', color: '#495057' }}>Quiz Summary</h5>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px' }}>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: 24, fontWeight: 'bold', color: '#007bff' }}>{quizAnswersData.correct_answers}</div>
+                  <div style={{ fontSize: 14, color: '#666' }}>Correct</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: 24, fontWeight: 'bold', color: '#28a745' }}>{quizAnswersData.total_questions}</div>
+                  <div style={{ fontSize: 14, color: '#666' }}>Total Questions</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: 24, fontWeight: 'bold', color: '#ffc107' }}>{quizAnswersData.score_percentage}%</div>
+                  <div style={{ fontSize: 14, color: '#666' }}>Score</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="questions-answers">
+              <h5 style={{ margin: '0 0 16px 0', color: '#495057' }}>Question-by-Question Review</h5>
+              {quizAnswersData.questions.map((q, index) => (
+                <div key={index} className="question-answer" style={{ 
+                  backgroundColor: q.is_correct ? '#d4edda' : '#f8d7da', 
+                  border: `1px solid ${q.is_correct ? '#c3e6cb' : '#f5c6cb'}`, 
+                  borderRadius: 8, 
+                  padding: 16, 
+                  marginBottom: 16 
+                }}>
+                  <div style={{ marginBottom: 12 }}>
+                    <strong style={{ color: '#495057', fontSize: '16px' }}>Question {q.question_number}: {q.question_text}</strong>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                    <div>
+                      <strong style={{ color: '#28a745', display: 'block', marginBottom: 8 }}>✅ Correct Answer:</strong>
+                      <p style={{ 
+                        margin: 0, 
+                        padding: 12, 
+                        backgroundColor: 'white', 
+                        borderRadius: 6, 
+                        border: '1px solid #c3e6cb',
+                        fontSize: '14px'
+                      }}>{q.correct_answer}</p>
+                    </div>
+                    <div>
+                      <strong style={{ color: q.is_correct ? '#28a745' : '#dc3545', display: 'block', marginBottom: 8 }}>
+                        {q.is_correct ? '✅' : '❌'} Your Answer:
+                      </strong>
+                      <p style={{ 
+                        margin: 0, 
+                        padding: 12, 
+                        backgroundColor: 'white', 
+                        borderRadius: 6, 
+                        border: `1px solid ${q.is_correct ? '#c3e6cb' : '#f5c6cb'}`,
+                        fontSize: '14px'
+                      }}>{q.student_answer || 'No answer provided'}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ textAlign: 'center', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #e9ecef' }}>
+              <button
+                onClick={() => setShowAnswersModal(false)}
+                style={{
+                  backgroundColor: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  padding: '10px 24px',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '16px'
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

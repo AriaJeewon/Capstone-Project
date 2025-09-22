@@ -95,6 +95,20 @@ function CourseCard({ course, userType, onViewDetails, onCreateActivity }) {
           </div>
         )}
 
+        {userType === 'lecturer' && course.average_attendance && (
+          <div style={{ 
+            backgroundColor: '#e8f4fd', 
+            color: '#1e3a8a', 
+            padding: '6px 12px', 
+            borderRadius: '15px',
+            display: 'inline-block',
+            fontSize: '12px',
+            fontWeight: 'bold'
+          }}>
+            📊 {course.average_attendance} avg attendance
+          </div>
+        )}
+
         {userType === 'lecturer' && course.recent_activities && (
           <p style={{ margin: '5px 0', color: '#666', fontSize: '14px' }}>
             🎯 {course.recent_activities} recent activities
