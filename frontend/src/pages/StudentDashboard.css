@@ -1,29 +1,32 @@
-/* src/pages/StudentDashboard.css (UPDATED) */
+/* src/pages/StudentDashboard.css (UPDATED)
+   Styles for the student dashboard layout, grids and states.
+   Keep colors aligned with overall green palette used across the app. */
 .student-dashboard {
   min-height: 100vh;
   background: white;
 }
 
+/* Top banner spacer for future welcome messaging */
 .student-welcome-banner {
-  background: radial-gradient(circle at center, #b2dfdb 0%, #13a3a4 100%);
-  padding: 40px 30px;
+  padding: 5px 5px;
   text-align: center;
   margin-bottom: 30px;
 }
 
 .student-welcome-content h2 {
   margin: 0 0 10px 0;
-  color: #333;
+  color: rgb(46, 117, 12);
   font-size: 32px;
   font-weight: 600;
 }
 
 .student-welcome-content p {
-  margin: 0;
-  color: #666;
+  margin: 0 0 10px 0;
+  color: rgb(46, 117, 12);
   font-size: 18px;
 }
 
+/* Main content wrapper controlling page paddings */
 .student-main-content {
   padding: 0 30px 40px 30px;
 }
@@ -34,16 +37,13 @@
 
 .student-dashboard-header h2 {
   margin: 0 0 5px 0;
-  color: #333;
+  color: rgb(46, 117, 12);
   font-size: 28px;
+  padding: 10px;
 }
 
-.student-dashboard-header p {
-  margin: 0;
-  color: #666;
-  font-size: 16px;
-}
 
+/* Responsive grid for the list of courses */
 .student-courses-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -51,6 +51,7 @@
   margin-bottom: 40px;
 }
 
+/* Error state with retry button */
 .student-error-message {
   background-color: #f8d7da;
   color: #721c24;
@@ -71,12 +72,14 @@
   margin-top: 10px;
 }
 
+/* Empty state when the student has no enrollments */
 .student-no-courses {
   text-align: center;
   padding: 40px;
   color: #666;
 }
 
+/* Legacy stats container (reserved for future use) */
 .student-stats {
   margin-bottom: 40px;
 }
@@ -88,14 +91,16 @@
   font-weight: 600;
 }
 
+/* Generic grid utility for statistics cards */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 20px;
 }
 
+/* Statistic card with subtle elevation */
 .stat-card {
-  background: white;
+  background: radial-gradient(circle at center, rgb(116, 204, 0) 0%, rgb(91, 163, 0) 100%);
   border: 1px solid #ddd;
   border-radius: 8px;
   padding: 20px;
@@ -105,7 +110,7 @@
 
 .stat-card h4 {
   margin: 0 0 15px 0;
-  color: #333;
+  color: rgb(255, 255, 255);
   font-size: 18px;
   font-weight: 600;
 }
@@ -114,7 +119,7 @@
   font-size: 32px;
   font-weight: bold;
   margin: 0 0 10px 0;
-  color: #17a2b8;
+  color: rgb(255, 255, 255);
 }
 
 .stat-card p:last-child {
@@ -123,11 +128,13 @@
   font-size: 14px;
 }
 
+/* Loading state container */
 .student-dashboard-loading {
   text-align: center;
   margin-top: 50px;
 }
 
+/* Container for the attendance calendar module */
 .attendance-calendar-section {
   margin-top: 30px;
   padding: 20px;
@@ -146,7 +153,7 @@
   margin-bottom: 20px;
 }
 
-/* Responsive Design */
+/* Responsive Design: tighten paddings and stack grids on small screens */
 @media (max-width: 768px) {
   .student-welcome-banner {
     padding: 30px 20px;

@@ -1,5 +1,6 @@
 // src/pages/CourseManagement.js
-// This page manages the course list and course details views
+// Container page that toggles between the course list and a selected course's
+// details view. The actual fetching/rendering is delegated to child pages.
 
 import React, { useState } from 'react';
 import CourseList from '../components/CourseList';
@@ -16,7 +17,7 @@ function CourseManagement() {
     setCurrentView('details');
   };
 
-  // Handle when user wants to create an activity
+  // Shortcut handler when user wants to create an activity from the list view
   const handleCreateActivity = (course) => {
     console.log('Creating activity for course:', course);
     // For now, just show an alert. In Step 8, this will open the activity creation form

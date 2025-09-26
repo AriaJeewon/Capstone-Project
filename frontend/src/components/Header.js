@@ -44,20 +44,6 @@ function Header({ currentPage, onNavigate, showUserInfo }) {
           />
         </div>
         
-        {/* Center: Page Title */}
-        {/*showUserInfo && (
-          <div className="center-title">
-            {currentPage === 'Home' ? 'Home' : 
-             currentPage === 'courses' ? 'My Courses' :
-             currentPage === 'activities' ? 'Activities' :
-             currentPage === 'reports' ? 'Reports' :
-             currentPage === 'my-courses' ? 'My Courses' :
-             currentPage === 'join-activity' ? 'Join Activity' :
-             currentPage === 'attendance' ? 'My Attendance' :
-             currentPage === 'Garden' ? 'Garden' : 'Home'}
-          </div>
-        )*/}
-        
         {/* Right: User Greeting and Logout (only when logged in) */}
         {showUserInfo && user && (
           <div className="user-greeting">

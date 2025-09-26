@@ -110,15 +110,6 @@ function LoginForm() {
           </form>
         </div>
       </div>
-
-      {/* Test Accounts - Development/testing information (if needed) */}
-      {/* Uncomment this section if you want to show test account info
-      <div className="test-accounts">
-        <h4>Test Accounts</h4>
-        <p><strong>Student:</strong> student / password</p>
-        <p><strong>Instructor:</strong> instructor / password</p>
-      </div>
-      */}
     </div>
   );
 }

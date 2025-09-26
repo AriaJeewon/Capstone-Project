@@ -1,4 +1,4 @@
-/* LecturerTools.css - Updated with Jumble support */
+/* Main container for lecturer tools component with course activity management */
 .lecturer-tools-container {
   max-width: 1200px;
   margin: 0 auto;
@@ -7,6 +7,7 @@
   color: #333;
 }
 
+/* Header section with gradient background and title */
 .tools-header {
   background: linear-gradient(135deg, #4a6fa5, #2c3e50);
   color: white;
@@ -30,6 +31,7 @@
   font-size: 16px;
 }
 
+/* Button container for switching between create and manage modes */
 .tools-action-buttons {
   display: flex;
   gap: 15px;
@@ -37,6 +39,7 @@
   justify-content: center;
 }
 
+/* Base styling for action buttons */
 .action-btn {
   flex: 1;
   padding: 15px 20px;
@@ -54,12 +57,14 @@
   max-width: 300px;
 }
 
+/* Hover effects for action buttons */
 .action-btn:hover {
   background-color: #e9ecef;
   border-color: #4a6fa5;
   transform: translateY(-1px);
 }
 
+/* Active state for selected action buttons */
 .action-btn.active {
   background-color: #4a6fa5;
   color: white;
@@ -67,6 +72,7 @@
   box-shadow: 0 4px 8px rgba(74, 111, 165, 0.3);
 }
 
+/* Section container for creating new activities */
 .create-activity-section {
   background-color: white;
   border-radius: 12px;
@@ -88,6 +94,7 @@
   gap: 10px;
 }
 
+/* Form group styling for input fields */
 .form-group {
   margin-bottom: 25px;
 }
@@ -111,6 +118,7 @@
   transition: border-color 0.2s ease;
 }
 
+/* Focus states for form inputs */
 .form-group input:focus,
 .form-group select:focus {
   outline: none;
@@ -118,6 +126,7 @@
   box-shadow: 0 0 0 3px rgba(74, 111, 165, 0.1);
 }
 
+/* Section for quiz question configuration */
 .quiz-questions {
   margin: 25px 0;
   padding: 25px;
@@ -133,6 +142,7 @@
   font-size: 20px;
 }
 
+/* Informational note styling */
 .info-note {
   font-style: italic;
   color: #6c757d;
@@ -143,6 +153,7 @@
   border-left: 3px solid #17a2b8;
 }
 
+/* Container for individual question inputs */
 .question-container {
   background: white;
   border-radius: 10px;
@@ -152,6 +163,7 @@
   border: 1px solid #e9ecef;
 }
 
+/* Header for question sections with remove button */
 .question-header {
   display: flex;
   justify-content: space-between;
@@ -165,6 +177,7 @@
   font-size: 18px;
 }
 
+/* Grid layout for question input rows */
 .question-row {
   display: grid;
   grid-template-columns: 2fr 180px 2fr auto;
@@ -185,6 +198,7 @@
   font-size: 14px;
 }
 
+/* Remove button for deleting questions */
 .remove-btn {
   background: #dc3545;
   color: white;
@@ -205,6 +219,7 @@
   transform: scale(1.05);
 }
 
+/* Button for adding new questions */
 .add-question-btn {
   background: none;
   border: 2px dashed #4a6fa5;
@@ -222,7 +237,7 @@
   border-style: solid;
 }
 
-/* Jumble Section Styles */
+/* Section styling for jumble game configuration */
 .jumble-section {
   margin: 25px 0;
   padding: 25px;
@@ -246,6 +261,7 @@
   border-left: 3px solid #f57c00;
 }
 
+/* Help text for form fields */
 .form-help {
   display: block;
   margin-top: 8px;
@@ -254,6 +270,7 @@
   font-style: italic;
 }
 
+/* Container for form action buttons */
 .form-actions {
   display: flex;
   gap: 15px;
@@ -273,6 +290,7 @@
   min-width: 200px;
 }
 
+/* Primary action button styling */
 .form-actions button:first-child {
   background-color: #4a6fa5;
   color: white;
@@ -284,6 +302,7 @@
   box-shadow: 0 4px 8px rgba(74, 111, 165, 0.3);
 }
 
+/* Secondary action button styling */
 .form-actions button:last-child {
   background-color: #f8f9fa;
   border: 2px solid #ddd;
@@ -295,6 +314,7 @@
   border-color: #ccc;
 }
 
+/* Disabled button states */
 .form-actions button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -302,6 +322,7 @@
   box-shadow: none !important;
 }
 
+/* Success message styling for created activities */
 .creation-result {
   margin-top: 25px;
   padding: 20px;
@@ -319,6 +340,7 @@
   font-weight: bold;
 }
 
+/* Error message styling */
 .error-message {
   color: #721c24;
   padding: 15px 20px;
@@ -328,6 +350,7 @@
   margin-top: 20px;
 }
 
+/* Container for data tables with overflow handling */
 .table-container {
   overflow-x: auto;
   margin: 20px 0;
@@ -335,6 +358,7 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+/* Table styling for activity lists */
 table {
   width: 100%;
   border-collapse: collapse;
@@ -360,6 +384,7 @@ td {
   vertical-align: middle;
 }
 
+/* Hover effect for table rows */
 tr:hover {
   background-color: #f8f9fa;
 }
@@ -368,6 +393,7 @@ tr:last-child td {
   border-bottom: none;
 }
 
+/* Empty state styling when no data is available */
 .no-data {
   text-align: center;
   padding: 40px 20px;
@@ -387,7 +413,7 @@ tr:last-child td {
   font-weight: 600;
 }
 
-/* Activity Type Badges */
+/* Badge styling for activity type indicators */
 .activity-type-quiz {
   background-color: #e3f2fd;
   color: #1976d2;
@@ -404,7 +430,7 @@ tr:last-child td {
   font-size: 12px;
 }
 
-/* Responsive design */
+/* Responsive design for tablet screens */
 @media (max-width: 768px) {
   .lecturer-tools-container {
     padding: 10px;
@@ -448,6 +474,7 @@ tr:last-child td {
     padding: 15px;
   }
   
+  /* Mobile table restructuring */
   table, thead, tbody, th, td, tr {
     display: block;
   }
@@ -476,6 +503,7 @@ tr:last-child td {
   }
 }
 
+/* Responsive design for mobile screens */
 @media (max-width: 480px) {
   .quiz-questions,
   .jumble-section {
@@ -497,7 +525,7 @@ tr:last-child td {
   }
 }
 
-/* Manage Mode Styles */
+/* Manage Mode Styles for activity management interface */
 .activities-list {
   background: white;
   border-radius: 10px;
@@ -514,6 +542,7 @@ tr:last-child td {
   padding-bottom: 10px;
 }
 
+/* Grid layout for activity cards in manage mode */
 .activities-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
@@ -521,6 +550,7 @@ tr:last-child td {
   margin-top: 20px;
 }
 
+/* Card styling for individual activities */
 .activity-card {
   background: #f8f9fa;
   border: 1px solid #e9ecef;
@@ -536,6 +566,7 @@ tr:last-child td {
   border-color: #4a6fa5;
 }
 
+/* Header section within activity cards */
 .activity-header {
   display: flex;
   justify-content: space-between;
@@ -550,6 +581,7 @@ tr:last-child td {
   flex: 1;
 }
 
+/* Activity type badge styling */
 .activity-type {
   padding: 4px 8px;
   border-radius: 4px;
@@ -568,6 +600,7 @@ tr:last-child td {
   color: #7b1fa2;
 }
 
+/* Activity details section */
 .activity-details {
   margin-bottom: 15px;
 }
@@ -578,6 +611,7 @@ tr:last-child td {
   font-size: 0.9em;
 }
 
+/* Action buttons container for activity management */
 .activity-actions {
   display: flex;
   gap: 10px;
@@ -620,6 +654,7 @@ tr:last-child td {
   transform: translateY(-1px);
 }
 
+/* Mobile adjustments for manage mode */
 @media (max-width: 768px) {
   .activities-grid {
     grid-template-columns: 1fr;

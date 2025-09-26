@@ -1,10 +1,25 @@
 // src/pages/StaffDashboard.js (NEW VERSION)
+// StaffDashboard: Lecturer landing page that lists owned courses and
+// displays quick statistics (average attendance, student counts).
+// 
+// Data flow
+// - Courses: GET /api/courses (placeholder; typically lecturer-specific)
+// - Course statistics: GET /api/reports/course-statistics?course_code=...
+// 
+// UX behavior
+// - Loads courses first, then fetches per-course stats
+// - Graceful fallbacks for development when API is unavailable
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import CourseCard from '../components/CourseCard';
 import './StaffDashboard.css';
 
+/**
+ * StaffDashboard
+ * Shows the lecturer's courses with derived statistics, and routes to
+ * the course details page when a course is selected.
+ */
 function StaffDashboard({ onNavigate }) {
   const { user } = useAuth();
   const [courses, setCourses] = useState([]);
@@ -13,15 +28,18 @@ function StaffDashboard({ onNavigate }) {
   const [courseStats, setCourseStats] = useState({});
 
   useEffect(() => {
+    // Load lecturer courses on initial render
     fetchCourses();
   }, []);
 
   useEffect(() => {
+    // After courses are loaded, fetch statistics for each course
     if (courses.length > 0) {
       fetchCourseStatistics();
     }
   }, [courses]);
 
+  // Fetch courses for the lecturer
   const fetchCourses = async () => {
     try {
       setLoading(true);
@@ -54,6 +72,7 @@ function StaffDashboard({ onNavigate }) {
     }
   };
 
+  // Retrieve stats for each course and place in lookup map keyed by course_code
   const fetchCourseStatistics = async () => {
     const stats = {};
     for (const course of courses) {
@@ -71,12 +90,14 @@ function StaffDashboard({ onNavigate }) {
     setCourseStats(stats);
   };
 
+  // Navigate to course details page
   const handleCourseSelect = (course) => {
     console.log('Viewing details for course:', course.course_code);
     // Navigate to course details page
     onNavigate('course-details', { course });
   };
 
+  // Placeholder hook for future create activity flow shortcut
   const handleCreateActivity = (course) => {
     console.log('Creating activity for course:', course.course_code);
     alert(`Creating activity for ${course.course_code} - This feature will be added next!`);
@@ -142,42 +163,7 @@ function StaffDashboard({ onNavigate }) {
               <p>You haven't created any courses yet.</p>
             </div>
           )
-        )}
-
-        {/* Quick Stats Section */}
-        <div className="staff-quick-stats">
-          <h3>Quick Overview</h3>
-          <div className="staff-stats-grid">
-            <div className="staff-stat-card">
-              <h4>My Courses</h4>
-              <p className="staff-stat-number">{courses.length}</p>
-              <p>Active courses this semester</p>
-            </div>
-
-            <div className="staff-stat-card">
-              <h4>Total Students</h4>
-              <p className="staff-stat-number">
-                {courses.reduce((total, course) => total + (course.students || 0), 0)}
-              </p>
-              <p>Students across all courses</p>
-            </div>
-
-            <div className="staff-stat-card">
-              <h4>Average Attendance</h4>
-              <p className="staff-stat-number">
-                {Object.keys(courseStats).length > 0 
-                  ? `${Math.round(
-                      Object.values(courseStats).reduce((sum, stats) => 
-                        sum + (stats.average_attendance_percentage || 0), 0
-                      ) / Object.keys(courseStats).length
-                    )}%`
-                  : '0%'
-                }
-              </p>
-              <p>Across all courses</p>
-            </div>
-          </div>
-        </div>
+        )}        
       </div>
     </div>
   );

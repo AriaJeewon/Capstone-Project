@@ -29,12 +29,14 @@
 
 /* Login Background Image - The custom login image */
 .login-background-image {
-  width: 100%;                     /* Full width of container */
-  height: 85%;                    /* Full height of container */
-  object-fit: contain;             /* Contain entire image within viewport */
+  width: 100vw;                     /* Full width of container */
+  height: 100vh;                    /* Full height of container */
+  object-fit: cover;             /* Cover entire image across viewport */
   object-position: center;         /* Center the image */
-  max-width: 100vw;               /* Never exceed viewport width */
-  max-height: 100vh;              /* Never exceed viewport height */
+  position: absolute;              /* Absolute positioning */
+  top: 0;                          /* Align to top */
+  left:0;
+  z-index: 1;                     /* Behind other elements */
 }
 
 /* Login Form Overlay - Positioned inside the cloud area of the image */
@@ -46,7 +48,7 @@
   text-align: center;              /* Center all text content */
   max-width: 280px;               /* Compact form width */
   width: 90%;                     /* Responsive width */
-  background: rgba(244, 233, 219); /* Semi-transparent white background */
+  background: rgba(226, 247, 193); /* Semi-transparent white background */
   padding: 25px 20px;             /* Compact internal spacing */
   border-radius: 15px;            /* Rounded corners for modern look */
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15); /* Soft shadow for depth */
@@ -77,11 +79,11 @@
   text-align: left;                /* Left-align labels and inputs */
 }
 
-.form-group label {
+.form-group label { /*RID OF*/
   display: block;                  /* Block display for proper spacing */
   margin-bottom: 6px;              /* Space below label */
   font-weight: 600;                /* Semi-bold weight for emphasis */
-  color: #333;                     /* Dark gray for readability */
+  color: '#495057';                     /* Dark gray for readability */
   font-size: 14px;                /* Compact font size */
 }
 
@@ -105,7 +107,7 @@
 .login-button {
   width: 100%;                     /* Full width */
   padding: 12px;                   /* Comfortable button height */
-  background: radial-gradient(circle at center, #69c6a0 0%, #344776 100%); /* Gradient background */
+  background: radial-gradient(circle at center, rgb(116, 204, 0) 0%, rgb(91, 163, 0) 100%); /* Gradient background */
   color: white;                    /* White text for contrast */
   border: none;                    /* No border */
   border-radius: 6px;              /* Rounded corners */

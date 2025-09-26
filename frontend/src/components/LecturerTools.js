@@ -1,3 +1,6 @@
+// LecturerTools: Create and manage course activities (Quiz and Unscramble game).
+// Provides create/edit/delete/reopen actions and form validation. Notifies
+// parent via onActivitiesChange after changes so other widgets can refresh.
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -6,7 +9,7 @@ import './LecturerTools.css';
 function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange }) {
   const { user } = useAuth();
   
-  // Helper function to format date as dd/mm/yyyy
+  // Helper: format date as dd/mm/yyyy for display/search
   const formatDate = (dateString) => {
     if (!dateString) return '';
     const date = new Date(dateString);
@@ -58,6 +61,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     }
   }, [courseCode]);
 
+  // Load activities for this course and order by date (most recent first)
   const fetchActivities = async () => {
     try {
       const response = await axios.get(`http://localhost:5000/api/activities/course/${courseCode}`);
@@ -83,6 +87,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     }
   };
 
+  // Clear the create form to defaults
   const resetCreateForm = () => {
     setActivityName('');
     setActivityType('quiz');
@@ -92,6 +97,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     setCreationResult(null);
   };
 
+  // Load activity details and open the edit modal
   const openEditModal = async (activity) => {
     setEditLoading(true);
     try {
@@ -159,6 +165,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     }
   };
 
+  // Persist edited activity (quiz questions or game word)
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     
@@ -197,6 +204,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     setEditLoading(false);
   };
 
+  // Add a new question row to the quiz create form
   const handleAddQuestion = () => {
     setQuestions(prev => [...prev, { text: '', type: 'multiple_choice', answer: '', options: ['', '', '', ''] }]);
   };
@@ -225,6 +233,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     }));
   };
 
+  // Validate create form prior to submission; sets user-friendly error messages
   const validateForm = () => {
     if (!activityName.trim()) {
       setCreationResult({ error: 'Activity name is required' });
@@ -260,6 +269,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     return true;
   };
 
+  // Create a new activity (quiz or unscramble), then refresh list and notify parent
   const handleCreateActivity = async (e) => {
     e.preventDefault();
     
@@ -338,6 +348,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     }
   };
 
+  // Open edit modal by fetching details of a specific activity
   const handleEditActivity = async (activityId) => {
     try {
       setEditLoading(true);
@@ -364,6 +375,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     }
   };
 
+  // Reopen an activity by clearing submissions on the backend
   const handleReopenActivity = async (activityId) => {
     if (!window.confirm('Are you sure you want to reopen this activity? This will delete all existing student submissions.')) {
       return;
@@ -385,6 +397,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
     setShowDeleteConfirm(true);
   };
 
+  // Confirm and delete selected activity
   const confirmDeleteActivity = async () => {
     if (!activityToDelete) return;
     
@@ -479,7 +492,7 @@ function LecturerTools({ courseCode, showManageMode = false, onActivitiesChange 
   return (
     <div className="lecturer-tools-container">
       <div className="tools-header">
-        <h2>🎯 Course Activities</h2>
+        <h2 style={{justifyContent: 'center'}}> 🎯 Course Activities</h2>
         <p>Manage activities for {courseCode}</p>
         <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', marginTop: '15px' }}>
           <button 

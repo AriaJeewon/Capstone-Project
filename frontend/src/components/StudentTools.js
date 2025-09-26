@@ -359,8 +359,7 @@ function StudentTools({ courseCode, onActivitiesChange }) {
   return (
     <div className="student-tools-container">
       <div className="tools-header">
-        <h2>🎯 Course Activities</h2>
-        <p>Join activities for {courseCode}</p>
+        <h2 style={{justifyContent: 'center'}}> 🎯 Course Activities</h2>
         <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', marginTop: '15px' }}>
           <button 
             className={`action-btn ${!showCompleted ? 'active' : ''}`}

@@ -1,4 +1,17 @@
 // src/pages/StudentDashboard.js (NEW VERSION)
+// StudentDashboard: Student landing page that lists enrolled courses and shows
+// per-course attendance previews along with a simple attendance calendar.
+// 
+// Data flow overview
+// - Auth: reads the logged-in user from context (expects a student user)
+// - Courses: GET /api/courses (placeholder endpoint; replaced by student-specific later)
+// - Attendance summary: GET /api/reports/student-overall-attendance?student_number=...
+// - Calendar: rendered via AttendanceCalendar for the first course as an example
+// 
+// UX behavior
+// - Shows loading state while fetching
+// - Graceful error handling with retry and development fallbacks
+// - Responsive grid for courses and conditional empty state messaging
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
@@ -6,6 +19,11 @@ import CourseCard from '../components/CourseCard';
 import AttendanceCalendar from '../components/AttendanceCalendar';
 import './StudentDashboard.css';
 
+/**
+ * StudentDashboard
+ * Renders the student's dashboard including their enrolled courses and
+ * an attendance overview. Selecting a course navigates to course details.
+ */
 function StudentDashboard({ onNavigate }) {
   const { user } = useAuth();
   const [courses, setCourses] = useState([]);
@@ -14,12 +32,17 @@ function StudentDashboard({ onNavigate }) {
   const [attendanceData, setAttendanceData] = useState(null);
 
   useEffect(() => {
+    // On mount or when user changes, load courses and (if possible) attendance
     fetchCourses();
     if (user?.student_number) {
       fetchAttendanceData();
     }
   }, [user]);
 
+  // Fetch the student's courses
+  // Note: This currently calls a generic courses endpoint and uses
+  // fallback data for development. Replace with a student-specific
+  // endpoint when available.
   const fetchCourses = async () => {
     try {
       setLoading(true);
@@ -56,6 +79,7 @@ function StudentDashboard({ onNavigate }) {
     }
   };
 
+  // Fetch the student's overall attendance percentages and per-course breakdown
   const fetchAttendanceData = async () => {
     try {
       const response = await axios.get(`http://localhost:5000/api/reports/student-overall-attendance?student_number=${user.student_number}`);
@@ -70,6 +94,7 @@ function StudentDashboard({ onNavigate }) {
     }
   };
 
+  // Navigate to the course details screen
   const handleCourseSelect = (course) => {
     console.log('Viewing details for course:', course.course_code);
     // Navigate to course details page
@@ -88,17 +113,13 @@ function StudentDashboard({ onNavigate }) {
     <div className="student-dashboard">
       {/* Welcome Banner */}
       <div className="student-welcome-banner">
-        <div className="student-welcome-content">
-          <h2>Welcome back, {user.username}!</h2>
-          <p>Here's an overview of your enrolled courses.</p>
-        </div>
       </div>
 
       {/* Main Content Area */}
       <div className="student-main-content">
         {/* Dashboard Header */}
         <div className="student-dashboard-header">
-          <h2>My Enrolled Courses</h2>
+          <h2>View Your Enrolled Courses</h2>
           <p>{courses.length} course{courses.length !== 1 ? 's' : ''} found</p>
         </div>
 
@@ -141,30 +162,12 @@ function StudentDashboard({ onNavigate }) {
           )
         )}
 
-        {/* Student Progress Statistics */}
-        <div className="student-stats">
-          <h3>My Progress</h3>
-          <div className="stats-grid">
-            <div className="stat-card">
-              <h4>📊 Overall Attendance</h4>
-              <p className="stat-number">
-                {attendanceData ? `${attendanceData.overall_attendance_percentage}%` : '0%'}
-              </p>
-              <p>Average across all courses</p>
-            </div>
-
-            <div className="stat-card">
-              <h4>🎖️ Badges Earned</h4>
-              <p className="stat-number">3</p>
-              <p>achievements unlocked</p>
-            </div>
-          </div>
-        </div>
-
         {/* Attendance Calendar */}
+        {/* Shows a single calendar instance seeded with the first course.
+            This can be extended to per-course calendars if needed. */}
         {courses.length > 0 && (
           <div className="attendance-calendar-section">
-            <h3>📅 My Attendance Calendar</h3>
+            <h3 style={{ color: '#495057' }}>📅 Attendance Calendar</h3>
             <p>Track your daily attendance for {courses[0]?.course_code || 'your courses'}</p>
             <AttendanceCalendar 
               studentNumber={user.student_number} 

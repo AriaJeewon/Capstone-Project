@@ -2,8 +2,11 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 
+// Component for displaying gamified badges and achievements for student progress
 function Badges({ courseCode }) {
+  // Get current user from authentication context
   const { user } = useAuth();
+  // State for storing badge data including badges, weekly stats, and achievements
   const [badgeData, setBadgeData] = useState({
     badges: [],
     weekly_stats: {},
@@ -11,15 +14,19 @@ function Badges({ courseCode }) {
     recent_achievements: [],
     is_new_student: false
   });
+  // State to track loading status during API calls
   const [loading, setLoading] = useState(true);
+  // State to store any error messages from API calls
   const [error, setError] = useState(null);
 
+  // Effect hook to fetch badge data when courseCode or user changes
   useEffect(() => {
     if (courseCode && user?.student_number) {
       fetchBadges();
     }
   }, [courseCode, user]);
 
+  // Fetches badge data from the API for the current student and course
   const fetchBadges = async () => {
     try {
       setLoading(true);
@@ -27,6 +34,7 @@ function Badges({ courseCode }) {
       
       console.log(`Fetching badges for course: ${courseCode}, student: ${user.student_number}`);
       
+      // API call to get badge progress and achievements
       const response = await axios.get(
         `http://localhost:5000/api/badges/${courseCode}/${user.student_number}`
       );
@@ -37,7 +45,7 @@ function Badges({ courseCode }) {
       console.error('Error fetching badges:', err);
       setError(`Failed to load badges: ${err.message}`);
       
-      // Fallback data for development
+      // Fallback data for development when API is unavailable
       setBadgeData({
         badges: [
           {
@@ -105,29 +113,34 @@ function Badges({ courseCode }) {
     }
   };
 
+  // Determines background color based on badge status (earned, in progress, or disabled)
   const getBadgeStatusColor = (badge) => {
     if (badge.disabled) return '#f8f9fa';
     if (badge.earned) return '#d4edda';
     return '#fff3cd';
   };
 
+  // Determines border color based on badge status
   const getBadgeBorderColor = (badge) => {
     if (badge.disabled) return '#dee2e6';
     if (badge.earned) return '#c3e6cb';
     return '#ffeaa7';
   };
 
+  // Calculates progress percentage for progress bar display
   const getProgressPercentage = (badge) => {
     if (badge.disabled) return 0;
     return Math.min((badge.progress / badge.target) * 100, 100);
   };
 
+  // Formats week range dates for display
   const formatWeekRange = (weekStart, weekEnd) => {
     const start = new Date(weekStart);
     const end = new Date(weekEnd);
     return `${start.toLocaleDateString()} - ${end.toLocaleDateString()}`;
   };
 
+  // Loading state with spinner animation
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '40px' }}>
@@ -145,6 +158,7 @@ function Badges({ courseCode }) {
     );
   }
 
+  // Error state with retry button
   if (error) {
     return (
       <div style={{
@@ -173,24 +187,41 @@ function Badges({ courseCode }) {
     );
   }
 
+  // Main component rendering
   return (
     <div>
-      {/* Header with week information */}
+      {/* Header section with week information and motivational message */}
       <div style={{ 
-        backgroundColor: '#e9ecef', 
-        padding: '15px', 
-        borderRadius: '8px', 
-        marginBottom: '20px',
-        textAlign: 'center'
+        background: 'linear-gradient(135deg, #74cc00, #5ba300)',
+        color: 'white',
+        padding: '25px', 
+        borderRadius: '10px', 
+        marginBottom: '25px',
+        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
       }}>
-        <h3>Weekly Badges for {courseCode}</h3>
-        <p style={{ margin: '5px 0', fontSize: '14px', color: '#6c757d' }}>
+        <h2 style={{
+          margin: '0 0 10px 0',
+          fontSize: '28px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          justifyContent: 'center'
+        }}>
+          🏆 Weekly Badges
+        </h2>
+        <p style={{
+          margin: '0',
+          opacity: '0.9',
+          fontSize: '16px',
+          fontWeight: 'bold'
+        }}>
           Week of {formatWeekRange(badgeData.current_week.start, badgeData.current_week.end)}
         </p>
+        {/* Special message for new students */}
         {badgeData.is_new_student && (
           <p style={{ 
-            color: '#856404', 
-            backgroundColor: '#fff3cd', 
+            color: 'white', 
+            backgroundColor: 'linear-gradient(135deg, #74cc00, #5ba300)', 
             padding: '8px', 
             borderRadius: '4px',
             margin: '10px 0',
@@ -201,7 +232,7 @@ function Badges({ courseCode }) {
         )}
       </div>
 
-      {/* Weekly Stats Summary */}
+      {/* Weekly stats summary grid showing key metrics */}
       <div style={{ 
         display: 'grid', 
         gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', 
@@ -234,7 +265,7 @@ function Badges({ courseCode }) {
         </div>
       </div>
 
-      {/* Badges Grid */}
+      {/* Grid of available badges with progress indicators */}
       <div style={{ 
         display: 'grid', 
         gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', 
@@ -254,7 +285,7 @@ function Badges({ courseCode }) {
               position: 'relative'
             }}
           >
-            {/* Badge Header */}
+            {/* Badge header with icon and name */}
             <div style={{ textAlign: 'center', marginBottom: '15px' }}>
               <div style={{ fontSize: '40px', marginBottom: '8px' }}>
                 {badge.icon}
@@ -274,7 +305,7 @@ function Badges({ courseCode }) {
               </p>
             </div>
 
-            {/* Progress Bar */}
+            {/* Progress bar showing completion status */}
             {!badge.disabled && (
               <div style={{ marginBottom: '15px' }}>
                 <div style={{
@@ -302,7 +333,7 @@ function Badges({ courseCode }) {
               </div>
             )}
 
-            {/* Badge Status */}
+            {/* Badge status indicator (earned, in progress, or locked) */}
             <div style={{ textAlign: 'center' }}>
               {badge.disabled ? (
                 <div style={{ 
@@ -330,7 +361,7 @@ function Badges({ courseCode }) {
               )}
             </div>
 
-            {/* Criteria */}
+            {/* Criteria section explaining how to earn the badge */}
             <div style={{ 
               marginTop: '15px', 
               padding: '10px', 
@@ -345,7 +376,7 @@ function Badges({ courseCode }) {
         ))}
       </div>
 
-      {/* Recent Achievements */}
+      {/* Section displaying recently earned achievements */}
       {badgeData.recent_achievements.length > 0 && (
         <div style={{ marginTop: '30px' }}>
           <h4>Recent Achievements</h4>
@@ -378,7 +409,7 @@ function Badges({ courseCode }) {
         </div>
       )}
 
-      {/* Help Section */}
+      {/* Help section with tips for earning badges */}
       <div style={{ 
         marginTop: '30px', 
         padding: '20px', 
@@ -387,8 +418,8 @@ function Badges({ courseCode }) {
         fontSize: '14px',
         color: '#6c757d'
       }}>
-        <h4 style={{ color: '#495057', marginTop: '0' }}>💡 Badge Tips</h4>
-        <ul style={{ margin: '10px 0', paddingLeft: '20px' }}>
+        <h2 style={{ color: '#495057', marginTop: '0' }}>💡 Badge Tips</h2>
+        <ul style={{ margin: '10px 0', paddingLeft: '20px', fontSize: '16px', listStyle: 'none' }}>
           <li>Badges refresh every Monday - start fresh each week!</li>
           <li>Return after a break to earn the "We Missed You" badge</li>
           <li>Complete activities back-to-back to become a Comeback Camper</li>

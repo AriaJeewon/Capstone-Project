@@ -1,20 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
+// Component for displaying and managing student's completed activities
 function CompletedActivities({ studentNumber, courseCode }) {
+  // State for storing completed activities data
   const [completedActivities, setCompletedActivities] = useState([]);
+  // State to track loading status during data fetching
   const [loading, setLoading] = useState(true);
+  // State to track which activity is currently selected
   const [selectedActivity, setSelectedActivity] = useState(null);
+  // State for storing quiz answers when viewing detailed results
   const [quizAnswers, setQuizAnswers] = useState(null);
+  // State to control visibility of answers modal
   const [showAnswersModal, setShowAnswersModal] = useState(false);
+  // State for search functionality to filter activities
   const [searchTerm, setSearchTerm] = useState('');
 
+  // Effect hook to fetch completed activities when studentNumber or courseCode changes
   useEffect(() => {
     if (studentNumber) {
       fetchCompletedActivities();
     }
   }, [studentNumber, courseCode]);
 
+  // Fetches completed activities from the API
   const fetchCompletedActivities = async () => {
     try {
       let url = `http://localhost:5000/api/students/${studentNumber}/completed-activities`;
@@ -45,6 +54,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
     }
   };
 
+  // Handles viewing detailed answers for a specific quiz activity
   const handleViewAnswers = async (activityId) => {
     try {
       const response = await axios.get(`http://localhost:5000/api/activities/${activityId}/answers?student_number=${studentNumber}`);
@@ -56,6 +66,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
     }
   };
 
+  // Utility function to format dates for display
   const formatDate = (dateString) => {
     if (!dateString) return '';
     const date = new Date(dateString);
@@ -65,12 +76,14 @@ function CompletedActivities({ studentNumber, courseCode }) {
     return `${day}/${month}/${year}`;
   };
 
+  // Loading state display
   if (loading) {
     return <div className="loading">Loading completed activities...</div>;
   }
 
   return (
     <div className="completed-activities-container">
+      {/* Header section with title and refresh button */}
       <div className="activities-header">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
@@ -102,7 +115,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
         </div>
       </div>
 
-      {/* Search Bar */}
+      {/* Search bar for filtering activities */}
       <div style={{ marginBottom: '20px' }}>
         <input
           type="text"
@@ -137,6 +150,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
                  activityDate.includes(searchLower);
         });
 
+        // Display message when no activities match search
         if (filteredActivities.length === 0 && searchTerm) {
           return (
             <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
@@ -146,6 +160,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
           );
         }
 
+        // Display message when no activities are available
         if (filteredActivities.length === 0) {
           return (
             <div className="no-activities">
@@ -154,6 +169,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
           );
         }
 
+        // Render the grid of activity cards
         return (
           <div className="activities-list">
           {filteredActivities.map((activity, index) => (
@@ -185,6 +201,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
                 </div>
               </div>
 
+              {/* Show view answers button only for quiz activities */}
               {activity.activity_type === 'quiz' && (
                 <div className="activity-actions">
                   <button 
@@ -201,7 +218,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
         );
       })()}
 
-      {/* Quiz Answers Modal */}
+      {/* Modal for displaying detailed quiz answers */}
       {showAnswersModal && quizAnswers && (
         <div 
           style={{
@@ -232,6 +249,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Modal header with title and close button */}
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
@@ -256,6 +274,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
               </button>
             </div>
 
+            {/* Quiz summary section with statistics */}
             <div className="quiz-summary" style={{ backgroundColor: '#f8f9fa', padding: '16px', borderRadius: 8, border: '1px solid #dee2e6', marginBottom: '20px' }}>
               <h5 style={{ margin: '0 0 12px 0', color: '#495057' }}>Quiz Summary</h5>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px' }}>
@@ -274,6 +293,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
               </div>
             </div>
 
+            {/* Detailed question-by-question review */}
             <div className="questions-answers">
               <h5 style={{ margin: '0 0 16px 0', color: '#495057' }}>Question-by-Question Review</h5>
               {quizAnswers.questions.map((q, index) => (
@@ -349,6 +369,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
                         </div>
                       </div>
                       
+                      {/* Result indicator for the question */}
                       <div style={{ 
                         padding: '12px', 
                         backgroundColor: '#f8f9fa', 
@@ -400,6 +421,7 @@ function CompletedActivities({ studentNumber, courseCode }) {
               ))}
             </div>
 
+            {/* Modal footer with close button */}
             <div style={{ textAlign: 'center', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #e9ecef' }}>
               <button
                 onClick={() => setShowAnswersModal(false)}

@@ -1,4 +1,4 @@
-/* StudentTools.css */
+/* Main container for student tools component with activity participation */
 .student-tools-container {
   max-width: 1200px;
   margin: 0 auto;
@@ -7,6 +7,7 @@
   color: #333;
 }
 
+/* Header section with brand coloring */
 .tools-header {
   background: #74cc00;
   color: white;
@@ -24,12 +25,7 @@
   gap: 10px;
 }
 
-.tools-header p {
-  margin: 0;
-  opacity: 0.9;
-  font-size: 16px;
-}
-
+/* Section container for activities listing */
 .activities-section {
   background-color: white;
   border-radius: 12px;
@@ -48,12 +44,14 @@
   font-size: 24px;
 }
 
+/* Grid layout for activity cards */
 .activities-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 20px;
 }
 
+/* Card styling for individual activities */
 .activity-card {
   background: white;
   border: 2px solid #e9ecef;
@@ -65,12 +63,14 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+/* Hover effects for active activity cards */
 .activity-card:hover:not(.completed) {
   border-color: #28a745;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(40, 167, 69, 0.2);
 }
 
+/* Styling for completed activities with reduced opacity */
 .activity-card.completed {
   background-color: #f8f9fa;
   border-color: #28a745;
@@ -83,6 +83,7 @@
   font-size: 18px;
 }
 
+/* Badge styling for activity type indicators */
 .activity-type {
   background: linear-gradient(135deg, #007bff, #0056b3);
   color: white;
@@ -100,6 +101,7 @@
   font-size: 14px;
 }
 
+/* Badge indicating activity completion status */
 .completion-badge {
   position: absolute;
   top: 10px;
@@ -112,6 +114,7 @@
   font-weight: 600;
 }
 
+/* Section for detailed activity view */
 .activity-details {
   background-color: white;
   border-radius: 12px;
@@ -121,6 +124,7 @@
   border: 1px solid #e8e8e8;
 }
 
+/* Header section within activity details */
 .activity-header {
   display: flex;
   justify-content: space-between;
@@ -135,6 +139,7 @@
   font-size: 24px;
 }
 
+/* Badge for activity type in details view */
 .activity-type-badge {
   background: linear-gradient(135deg, #007bff, #0056b3);
   color: white;
@@ -144,12 +149,14 @@
   font-weight: 600;
 }
 
+/* Section for password entry forms */
 .password-section {
   max-width: 400px;
   margin: 0 auto;
   text-align: center;
 }
 
+/* Form group styling */
 .form-group {
   margin-bottom: 20px;
 }
@@ -172,12 +179,14 @@
   transition: border-color 0.2s ease;
 }
 
+/* Focus states for form inputs */
 .form-group input:focus {
   outline: none;
   border-color: #28a745;
   box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.1);
 }
 
+/* Container for form action buttons */
 .form-actions {
   display: flex;
   gap: 15px;
@@ -185,6 +194,7 @@
   flex-wrap: wrap;
 }
 
+/* Base button styling */
 .btn-primary, .btn-secondary {
   padding: 12px 24px;
   border: none;
@@ -199,6 +209,7 @@
   gap: 8px;
 }
 
+/* Primary button styling */
 .btn-primary {
   background: linear-gradient(135deg, #28a745, #20c997);
   color: white;
@@ -216,6 +227,7 @@
   opacity: 0.6;
 }
 
+/* Secondary button styling */
 .btn-secondary {
   background-color: #f8f9fa;
   border: 2px solid #ddd;
@@ -227,10 +239,12 @@
   border-color: #ccc;
 }
 
+/* Container for activity content after password entry */
 .activity-content {
   margin-top: 20px;
 }
 
+/* Timer section for timed activities */
 .timer-section {
   background: linear-gradient(135deg, #ff6b6b, #ee5a52);
   color: white;
@@ -245,6 +259,7 @@
   font-size: 20px;
 }
 
+/* Progress bar for timer visualization */
 .timer-bar {
   background: rgba(255, 255, 255, 0.3);
   height: 8px;
@@ -259,7 +274,7 @@
   border-radius: 4px;
 }
 
-/* Quiz Styles */
+/* Quiz-specific styling */
 .quiz-section {
   margin-top: 20px;
 }
@@ -270,6 +285,7 @@
   font-size: 20px;
 }
 
+/* Individual question styling */
 .question {
   background: #f8f9fa;
   padding: 20px;
@@ -284,6 +300,7 @@
   line-height: 1.5;
 }
 
+/* Answer option styling */
 .option {
   display: flex;
   align-items: center;
@@ -304,6 +321,7 @@
   transform: scale(1.2);
 }
 
+/* Text answer input field */
 .text-answer {
   width: 100%;
   padding: 12px;
@@ -319,7 +337,7 @@
   box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
 }
 
-/* Jumble Styles */
+/* Jumble game specific styling */
 .jumble-section {
   margin-top: 20px;
 }
@@ -330,6 +348,7 @@
   font-size: 20px;
 }
 
+/* Information box for jumble game instructions */
 .jumble-info {
   background: #e8f4fd;
   padding: 15px;
@@ -343,6 +362,7 @@
   font-size: 14px;
 }
 
+/* Grid layout for jumble letter display */
 .jumble-grid {
   display: flex;
   flex-direction: column;
@@ -356,6 +376,7 @@
   gap: 8px;
 }
 
+/* Individual cell styling for jumble letters */
 .jumble-cell {
   width: 50px;
   height: 50px;
@@ -371,6 +392,7 @@
   transition: all 0.3s ease;
 }
 
+/* Color coding for jumble letter feedback */
 .jumble-cell.correct {
   background-color: #28a745;
   border-color: #28a745;
@@ -398,6 +420,7 @@
   background-color: #f8f9fa;
 }
 
+/* Input section for jumble guesses */
 .jumble-input {
   display: flex;
   gap: 15px;
@@ -422,6 +445,7 @@
   box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
 }
 
+/* Legend for jumble color coding */
 .jumble-legend {
   display: flex;
   gap: 20px;
@@ -458,12 +482,14 @@
   border-color: #6c757d;
 }
 
+/* Submit button styling */
 .submit-btn {
   margin-top: 20px;
   font-size: 18px;
   padding: 15px 30px;
 }
 
+/* Status message styling for submission feedback */
 .submission-status {
   margin-top: 20px;
   padding: 15px 20px;
@@ -483,6 +509,7 @@
   border-left: 4px solid #dc3545;
 }
 
+/* Empty state styling when no activities available */
 .no-data {
   text-align: center;
   padding: 40px 20px;
@@ -502,7 +529,7 @@
   font-weight: 600;
 }
 
-/* Responsive design */
+/* Responsive design for tablet screens */
 @media (max-width: 768px) {
   .student-tools-container {
     padding: 10px;
@@ -551,6 +578,7 @@
   }
 }
 
+/* Responsive design for mobile screens */
 @media (max-width: 480px) {
   .jumble-cell {
     width: 35px;
