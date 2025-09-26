@@ -11,7 +11,6 @@ from functools import wraps
 import random
 import json
 import time
-import requests
 from urllib.parse import unquote
 from datetime import datetime, timedelta
 
@@ -49,7 +48,7 @@ def get_db_connection():
 
 def init_database():
     """
-    This function sets up your database tables if they don't exist
+    This function sets up the database tables if they don't exist
     Think of it as setting up your filing cabinet drawers
     """
     schema_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'ces.sql')
@@ -63,7 +62,7 @@ def init_database():
     try:
         # Read and execute schema
         if os.path.exists(schema_path):
-            with open(schema_path, 'r') as f:
+            with open(schema_path, 'r', encoding='utf-8') as f:
                 conn.executescript(f.read())
             print("Database schema loaded")
         
@@ -73,7 +72,7 @@ def init_database():
         user_count = cursor.fetchone()[0]
         
         if user_count == 0 and os.path.exists(sample_data_path):
-            with open(sample_data_path, 'r') as f:
+            with open(sample_data_path, 'r', encoding='utf-8') as f:
                 conn.executescript(f.read())
             print("Sample data loaded")
         
@@ -142,7 +141,7 @@ def _upsert_new_students_and_supporting_data(conn):
             students_to_add
         )
 
-        # Ensure CS101 course exists (used by quiz below)
+        # Ensure course exists (used by quiz below)
         cursor.execute("SELECT course_code FROM courses WHERE course_code = 'CS101'")
         if cursor.fetchone() is None:
             cursor.execute(
@@ -159,7 +158,7 @@ def _upsert_new_students_and_supporting_data(conn):
                 (f'ENR_{student_number}', student_number)
             )
 
-        # Upsert quiz ACT005 and questions to enable badge testing
+        # Upsert quiz and questions to enable badge testing
         cursor.execute(
             """
             INSERT OR IGNORE INTO activities (
@@ -175,7 +174,6 @@ def _upsert_new_students_and_supporting_data(conn):
         )
 
         # Provide attendance records for at least one new student to immediately earn badges
-        # New student: STU2024010 (hana_park) - complete ACT003 and ACT005 with good scores
         cursor.execute(
             "INSERT OR IGNORE INTO attendance (student_number, activity_id, completed_at, student_response, score) VALUES ('STU2024010','ACT003','2024-01-17 09:30:00','Quiz completed',100)"
         )
@@ -271,61 +269,6 @@ def _ensure_badge_tables_and_data(conn):
         print("✅ Badge tables and data ensured")
     except sqlite3.Error as e:
         print(f"Error ensuring badge tables: {e}")
-
-
-
-
-# Test endpoint to verify database connection
-@app.route('/api/test')
-def test_database():
-    """
-    This endpoint tests if your database is working
-    When someone visits /api/test, this function runs
-    """
-    conn = get_db_connection()
-    if conn is None:
-        return jsonify({'error': 'Could not connect to database'}), 500
-    
-    try:
-        cursor = conn.cursor()
-        
-        # Test query: Get all users and their types
-        cursor.execute("SELECT user_name, user_type FROM users LIMIT 5")
-        users = cursor.fetchall()
-        
-        # Convert to list of dictionaries for JSON response
-        user_list = []
-        for user in users:
-            user_list.append({
-                'name': user['user_name'],
-                'type': user['user_type']
-            })
-        
-        # Test query: Get all courses
-        cursor.execute("SELECT course_code, course_name FROM courses")
-        courses = cursor.fetchall()
-        
-        course_list = []
-        for course in courses:
-            course_list.append({
-                'code': course['course_code'],
-                'name': course['course_name']
-            })
-        
-        # Return test data as JSON
-        return jsonify({
-            'message': 'Database connection successful!',
-            'users': user_list,
-            'courses': course_list,
-            'total_users': len(user_list),
-            'total_courses': len(course_list)
-        })
-        
-    except sqlite3.Error as e:
-        return jsonify({'error': f'Database query failed: {str(e)}'}), 500
-    finally:
-        conn.close()
-
 
 # Authentication helper functions
 def verify_password(stored_password, provided_password):
@@ -1589,12 +1532,12 @@ def get_activity_details(activity_id):
     finally:
         conn.close()
 
-# NEW: Attendance report with filter (present/absent/all)
+# Attendance report with filter (present/absent/all)
 @app.route('/api/reports/attendance')
 def attendance_report():
     course_code = request.args.get('course_code')
     activity_id = request.args.get('activity_id')
-    student_number = request.args.get('student_number')  # NEW: filter by specific student
+    student_number = request.args.get('student_number')  # filter by specific student
     status_filter = (request.args.get('status') or 'all').lower()  # 'present' | 'absent' | 'all'
     start_date = request.args.get('start_date')  # 'YYYY-MM-DD'
     end_date = request.args.get('end_date')      # 'YYYY-MM-DD'
@@ -1705,7 +1648,7 @@ def attendance_report():
     finally:
         conn.close()
 
-# NEW: Daily attendance breakdown
+# Daily attendance breakdown
 @app.route('/api/reports/daily-attendance')
 def daily_attendance_report():
     course_code = request.args.get('course_code')
@@ -1840,7 +1783,7 @@ def daily_attendance_report():
     finally:
         conn.close()
 
-# NEW: At-risk students (< 60% attendance based on activity completions)
+# At-risk students (< 60% attendance based on activity completions)
 @app.route('/api/reports/at-risk')
 def at_risk_students():
     course_code = request.args.get('course_code')
@@ -1905,7 +1848,7 @@ def at_risk_students():
     finally:
         conn.close()
 
-# NEW: Email selected students (stub – prints/logs emails)
+# Email selected students (stub – prints/logs emails)
 @app.route('/api/reports/email-students', methods=['POST'])
 def email_students():
     data = request.get_json() or {}
@@ -1916,7 +1859,7 @@ def email_students():
     sent = [{'email': e, 'status': 'queued'} for e in student_emails if e]
     return jsonify({'message': 'Emails queued (stub)', 'subject': subject, 'body': body, 'results': sent}), 200
 
-# NEW: Student stats per course (attendance percentage, quiz average, totals)
+# Student stats per course (attendance percentage, quiz average, totals)
 @app.route('/api/reports/student-stats')
 def student_stats():
     course_code = request.args.get('course_code')
@@ -1987,7 +1930,7 @@ def student_stats():
     finally:
         conn.close()
 
-# NEW: Overall student attendance across all courses
+# Overall student attendance across all courses
 @app.route('/api/reports/student-overall-attendance')
 def student_overall_attendance():
     student_number = request.args.get('student_number')
@@ -2069,7 +2012,7 @@ def student_overall_attendance():
     finally:
         conn.close()
 
-# NEW: Course statistics for lecturers (average attendance across all students)
+# Course statistics for lecturers (average attendance across all students)
 @app.route('/api/reports/course-statistics')
 def course_statistics():
     course_code = request.args.get('course_code')
@@ -2149,7 +2092,7 @@ def course_statistics():
     finally:
         conn.close()
 
-# NEW: Activity completion status for a student
+# Activity completion status for a student
 @app.route('/api/activities/<activity_id>/completion-status/<student_number>', methods=['GET'])
 def get_activity_completion_status(activity_id, student_number):
     conn = get_db_connection()
@@ -2171,7 +2114,7 @@ def get_activity_completion_status(activity_id, student_number):
     finally:
         conn.close()
 
-# NEW: Student completed activities list (optionally by course)
+# Student completed activities list (optionally by course)
 @app.route('/api/students/<student_number>/completed-activities', defaults={'course_code': None}, methods=['GET'])
 @app.route('/api/students/<student_number>/completed-activities/<course_code>', methods=['GET'])
 def get_student_completed_activities(student_number, course_code):
@@ -2219,7 +2162,7 @@ def get_student_completed_activities(student_number, course_code):
     finally:
         conn.close()
 
-# NEW: Quiz answers for a student
+# Quiz answers for a student
 @app.route('/api/activities/<activity_id>/answers', methods=['GET'])
 def get_quiz_answers(activity_id):
     student_number = request.args.get('student_number')
@@ -2420,7 +2363,7 @@ def recalculate_jumble_scores(activity_id, cursor, new_target_word):
     except Exception as e:
         print(f"Error recalculating jumble scores: {e}")
 
-# NEW: Edit activity and Reopen activity
+# Edit activity and Reopen activity
 @app.route('/api/activities/<activity_id>', methods=['PUT'])
 def edit_activity(activity_id):
     data = request.get_json() or {}
@@ -2538,7 +2481,7 @@ def edit_activity(activity_id):
     finally:
         conn.close()
 
-# NEW: Manual score recalculation endpoint
+# Manual score recalculation endpoint
 @app.route('/api/activities/<activity_id>/recalculate-scores', methods=['POST'])
 def recalculate_activity_scores(activity_id):
     """
@@ -2575,7 +2518,7 @@ def recalculate_activity_scores(activity_id):
     finally:
         conn.close()
 
-# NEW: Get activity details for editing
+# Get activity details for editing
 @app.route('/api/activities/<activity_id>/details', methods=['GET'])
 def get_activity_edit_details(activity_id):
     print(f"DEBUG: Getting activity details for ID: {activity_id}")
@@ -2975,13 +2918,11 @@ def populate_test_data():
     finally:
         conn.close()
 
-
-# Garden endpoint - Add this to your existing app.py file
 @app.route('/api/garden/<course_code>/<student_number>', methods=['GET'])
 def get_garden_data(course_code, student_number):
     """
     Get garden data for a specific student in a course
-    Includes current week's seed progress and historical garden plants
+    Uses structured 3x4 grid positioning instead of random placement
     """
     conn = get_db_connection()
     if conn is None:
@@ -2992,8 +2933,25 @@ def get_garden_data(course_code, student_number):
         import datetime
         import time
         
-        # Get current week start (Monday)
+        # Optional course window via query params
+        start_date_param = request.args.get('start_date')  # YYYY-MM-DD (course start)
+        end_date_param = request.args.get('end_date')      # YYYY-MM-DD (course end)
+        
+        # Determine anchor current week within course window (or today if none provided)
         today = datetime.date.today()
+        if start_date_param and end_date_param:
+            try:
+                course_start = datetime.datetime.strptime(start_date_param, '%Y-%m-%d').date()
+                course_end = datetime.datetime.strptime(end_date_param, '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'error': 'Invalid start_date or end_date format; expected YYYY-MM-DD'}), 400
+            # Clamp today to course range to avoid showing weeks outside the course
+            if today < course_start:
+                today = course_start
+            elif today > course_end:
+                today = course_end
+        
+        # Get current week start (Monday)
         days_since_monday = today.weekday()
         current_week_start = today - datetime.timedelta(days=days_since_monday)
         current_week_end = current_week_start + datetime.timedelta(days=6)
@@ -3015,10 +2973,10 @@ def get_garden_data(course_code, student_number):
         
         current_week_activities = cursor.fetchone()['completed_activities'] or 0
         
-        # Define seed requirements (you can adjust this logic)
-        activities_needed_per_week = 3  # Configurable threshold
+        # Define seed requirements
+        activities_needed_per_week = 4  # Configurable threshold
         
-        # Determine seed type based on course or random selection
+        # Determine seed type based on course or deterministic selection
         seed_types = ['Bonsai', 'Cactus', 'Chilli', 'Daisies', 'Orchid', 'Roses']
         import hashlib
         seed_hash = hashlib.md5(f"{course_code}_{student_number}_{current_week_start_str}".encode()).hexdigest()
@@ -3034,15 +2992,64 @@ def get_garden_data(course_code, student_number):
             'weekEnd': current_week_end_str
         }
         
-        # Get weekly progress for past weeks (last 8 weeks)
+        # Define 3x4 grid positions in the center of the garden
+        # These coordinates are based on avoiding bushes and staying in the grassy area
+        # Positions fill left-to-right, top-to-bottom (chronological order)
+        grid_positions = [
+            # Row 1 (top)
+            {'x': 35, 'y': 25},  # Position 1
+            {'x': 50, 'y': 25},  # Position 2
+            {'x': 65, 'y': 25},  # Position 3
+            # Row 2
+            {'x': 35, 'y': 40},  # Position 4
+            {'x': 50, 'y': 40},  # Position 5
+            {'x': 65, 'y': 40},  # Position 6
+            # Row 3
+            {'x': 35, 'y': 55},  # Position 7
+            {'x': 50, 'y': 55},  # Position 8
+            {'x': 65, 'y': 55},  # Position 9
+            # Row 4 (bottom)
+            {'x': 35, 'y': 70},  # Position 10
+            {'x': 50, 'y': 70},  # Position 11
+            {'x': 65, 'y': 70},  # Position 12
+        ]
+        
+        # Get weekly progress for past weeks (up to 12 course weeks for full grid)
         weekly_progress = []
         garden_plants = []
         
-        for week_offset in range(1, 9):  # Get past 8 weeks
+        # Track which grid positions are used (start with position 0 for most recent)
+        grid_index = 0
+        
+        # Determine how many weeks to iterate: default 12, but when course window provided, compute weeks between
+        total_weeks = 12
+        course_start_str = None
+        course_end_str = None
+        if start_date_param and end_date_param:
+            course_start = datetime.datetime.strptime(start_date_param, '%Y-%m-%d').date()
+            course_end = datetime.datetime.strptime(end_date_param, '%Y-%m-%d').date()
+            course_start_str = course_start.strftime('%Y-%m-%d')
+            course_end_str = course_end.strftime('%Y-%m-%d')
+            # Number of ISO weeks inclusive between course_start's Monday and course_end's Sunday
+            course_start_monday = course_start - datetime.timedelta(days=course_start.weekday())
+            course_end_sunday = course_end + datetime.timedelta(days=(6 - course_end.weekday()))
+            total_days = (course_end_sunday - course_start_monday).days + 1
+            computed_weeks = max(1, (total_days + 6) // 7)
+            total_weeks = min(12, computed_weeks)
+        
+        for week_offset in range(1, total_weeks + 1):  # Iterate past course weeks only
+            if grid_index >= len(grid_positions):
+                break
+                
             week_start = current_week_start - datetime.timedelta(weeks=week_offset)
             week_end = week_start + datetime.timedelta(days=6)
             week_start_str = week_start.strftime('%Y-%m-%d')
             week_end_str = week_end.strftime('%Y-%m-%d')
+            
+            # If course window provided, skip weeks that fall completely outside
+            if course_start_str and course_end_str:
+                if week_end < course_start or week_start > course_end:
+                    continue
             
             # Get activities completed that week
             cursor.execute("""
@@ -3069,30 +3076,39 @@ def get_garden_data(course_code, student_number):
                 'plantType': week_plant_type,
                 'grown': plant_grown,
                 'activitiesCompleted': week_activities,
-                'activitiesNeeded': activities_needed_per_week
+                'activitiesNeeded': activities_needed_per_week,
+                'gridPosition': grid_index + 1,
+                'weekOffset': week_offset
             })
             
-            # Add to garden plants with position
-            # Create deterministic but varied positions based on week
-            position_hash = hashlib.md5(f"pos_{course_code}_{student_number}_{week_start_str}".encode()).hexdigest()
-            x_pos = 20 + (int(position_hash[:2], 16) % 60)  # 20-80% range
-            y_pos = 30 + (int(position_hash[2:4], 16) % 40)  # 30-70% range
+            # Add to garden plants with structured grid position
+            position = grid_positions[grid_index]
             
             garden_plants.append({
-                'id': week_offset,
+                'id': grid_index + 1,
                 'plantType': week_plant_type,
-                'position': {'x': x_pos, 'y': y_pos},
+                'position': position,
                 'grown': plant_grown,
-                'weekStart': week_start_str
+                'weekStart': week_start_str,
+                'gridPosition': grid_index + 1,
+                'weekOffset': week_offset
             })
+            
+            grid_index += 1
         
-        # Sort by most recent first
-        weekly_progress.sort(key=lambda x: x['week'], reverse=True)
+        # Sort by grid position (chronological order - position 1 is most recent week)
+        weekly_progress.sort(key=lambda x: x['gridPosition'])
+        garden_plants.sort(key=lambda x: x['gridPosition'])
         
         return jsonify({
             'currentWeekSeed': current_week_seed,
-            'weeklyProgress': weekly_progress[:4],  # Show last 4 weeks in history
+            'weeklyProgress': weekly_progress[:12],  # Show last 8 weeks in history
             'gardenPlants': garden_plants,
+            'gridInfo': {
+                'totalPositions': len(grid_positions),
+                'usedPositions': len(garden_plants),
+                'gridLayout': '3x4'
+            },
             'stats': {
                 'totalWeeksTracked': len(weekly_progress),
                 'plantsGrown': len([p for p in garden_plants if p['grown']]),

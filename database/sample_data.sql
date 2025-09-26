@@ -106,7 +106,6 @@ INSERT INTO weekly_badges (badge_id, badge_name, badge_description, badge_criter
 ('no_falling_behind', 'No Falling Behind', 'Hop back in—one session is all it takes to catch up!', 'Complete an activity to stay on track this week', '🛟', 'motivational');
 
 -- Insert sample reports
--- CHANGED: Add activity_id to link a report to an activity per diagram relationship
 INSERT INTO reports (report_id, activity_id, date_of_report) VALUES 
 ('REP001', 'ACT003', '2024-01-19 12:00:00'),
 ('REP002', 'ACT001', '2024-01-20 09:00:00');

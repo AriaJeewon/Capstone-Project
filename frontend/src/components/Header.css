@@ -34,7 +34,7 @@
 .logo-text {
   font-size: 40px;                /* Large, prominent logo text */
   font-weight: bold;               /* Bold weight for emphasis */
-  color: #344776;                  /* Dark blue text */
+  color: rgb(46, 117, 12);                  /* Dark blue text */
   font-family: 'Arial', sans-serif; /* Clean, readable font */
 }
 
@@ -46,19 +46,10 @@
   object-fit: contain;             /* Ensure image scales properly */
 }
 
-/* Center Title Styling */
-.center-title {
-  text-align: center;              /* Center the text */
-  font-size: 26px;                 /* Appropriate size for page title */
-  font-weight: bold;               /* Emphasize the title */
-  color: #344776;                     /* Dark gray color */
-  flex: 1;                         /* Take 1/3 of available space */
-}
-
 /* User Greeting Styling - Right side */
 .user-greeting {
   font-size: 16px;                 /* Readable size */
-  color: #344776;                     /* Subtle gray color */
+  color: rgb(46, 117, 12);                     /* Subtle gray color */
   text-align: right;               /* Align to right */
   flex: 1;                         /* Take 1/3 of available space */
 }

@@ -1,3 +1,6 @@
+// CourseDetails: Course hub with role-aware tabs (Overview, Students, Activities,
+// Reports for lecturers; Activities, Badges, Garden for students). Provides
+// analytics and reporting utilities and wires up activity creation/management.
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +27,8 @@ const WEEK_DEFINITIONS = [
   { week: 12, startDate: '2025-10-20', endDate: '2025-10-25', label: 'Week 12 (20 Oct - 25 Oct)' }
 ];
 
-// Reports Section Component
+// Reports Section Component: encapsulates daily/weekly attendance analytics,
+// at-risk listing, and batch email helper.
 const ReportsSection = ({ courseCode, onClose }) => {
   const [reportData, setReportData] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
@@ -53,6 +57,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
       .catch(() => setActivities([]));
   }, [courseCode]);
 
+  // Build weekly time-series for attended vs not attended counts
   const generateWeeklyChartData = async (weekData) => {
     try {
       const res = await axios.get(`http://localhost:5000/api/reports/daily-attendance?course_code=${courseCode}&start_date=${weekData.startDate}&end_date=${weekData.endDate}`);
@@ -107,6 +112,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
     }
   };
 
+  // Generate weekly report and render line chart
   const handleGenerateReport = async () => {
     if (!courseCode || !selectedWeek) {
       alert('⚠️ Please select a week before generating reports!');
@@ -126,6 +132,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
     setReportLoading(false);
   };
 
+  // Generate day-by-day report table for the selected week
   const handleGenerateDailyReport = async () => {
     if (!courseCode || !selectedWeek) {
       alert('Please select a week for daily report');
@@ -176,6 +183,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
     }
   };
 
+  // Filter students by attendance status for the current day
   const getFilteredStudents = () => {
     if (!dailyReportData?.students) return [];
     
@@ -201,6 +209,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
     });
   };
 
+  // Fetch top scorer for a selected activity (quiz)
   const handleTopScorer = async () => {
     if (!reportActivity) return;
     try {
@@ -211,6 +220,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
     }
   };
 
+  // Load students below attendance threshold for this course
   const handleAtRisk = async () => {
     if (!courseCode) return;
     try {
@@ -226,6 +236,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
     setSelectedEmails(prev => prev.includes(email) ? prev.filter(e => e !== email) : [...prev, email]);
   };
 
+  // Queue emails to selected at-risk students via backend
   const sendEmails = async () => {
     if (selectedEmails.length === 0) return;
     try {
@@ -250,7 +261,14 @@ const ReportsSection = ({ courseCode, onClose }) => {
         marginBottom: '25px', 
         boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)' 
       }}>
-        <h2 style={{ margin: '0 0 10px 0', fontSize: '28px', display: 'flex', alignItems: 'center', gap: '10px', justifyContent: 'center' }}>
+        <h2 style={{ 
+          margin: '0 0 10px 0', 
+          fontSize: '28px', 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: '10px', 
+          justifyContent: 'center' 
+        }}>
           📊 Course Reports
         </h2>
         <p style={{ margin: 0, opacity: 0.9, fontSize: '16px', textAlign: 'center' }}>
@@ -601,6 +619,7 @@ const ReportsSection = ({ courseCode, onClose }) => {
   );
 };
 
+// CourseDetails main component: loads course, stats, and role-aware tools
 function CourseDetails({ courseCode, onBack }) {
   const { user } = useAuth();
   const [courseData, setCourseData] = useState(null);
@@ -618,6 +637,10 @@ function CourseDetails({ courseCode, onBack }) {
   const [studentAttendance, setStudentAttendance] = useState(null);
   const [studentSearchTerm, setStudentSearchTerm] = useState('');
   const [completedActivitiesCount, setCompletedActivitiesCount] = useState(0);
+
+  // Derive course 12-week window from definitions used by reports
+  const courseStartDate = WEEK_DEFINITIONS[0]?.startDate;
+  const courseEndDate = WEEK_DEFINITIONS[WEEK_DEFINITIONS.length - 1]?.endDate;
 
   // Fetch completed activities count for students
   const fetchCompletedActivitiesCount = async () => {
@@ -944,16 +967,18 @@ function CourseDetails({ courseCode, onBack }) {
           fontSize: '28px',
           display: 'flex',
           alignItems: 'center',
-          gap: '10px'
+          gap: '10px',
+          justifyContent: 'center'
         }}>
           👥 Enrolled Students ({courseData.total_students})
         </h2>
         <p style={{
           margin: '0',
           opacity: '0.9',
-          fontSize: '16px'
+          fontSize: '16px',
+          fontWeight: 'bold'
         }}>
-          View and manage students enrolled in {courseData.course_code}
+          View students enrolled in {courseData.course_code}
         </p>
       </div>
 
@@ -1065,10 +1090,10 @@ function CourseDetails({ courseCode, onBack }) {
       <div style={headerStyle}>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', flexWrap: 'wrap'}}>
           <div>
-            <h1 style={{ margin: '0 0 5px 0', color: '#344776' }}>
+            <h1 style={{ margin: '0 0 5px 0', color: 'rgb(46, 117, 12)' }}>
               {courseData.course_code}
             </h1>
-            <h2 style={{ margin: '0 0 10px 0', color: '#13a3a4' }}>
+            <h2 style={{ margin: '0 0 10px 0', color: 'rgb(86, 148, 56)' }}>
               {courseData.course_name}
             </h2>
           </div>
@@ -1265,7 +1290,11 @@ function CourseDetails({ courseCode, onBack }) {
         )}
 
         {activeTab === 'garden' && (
-          <Garden courseCode={courseCode} />
+          <Garden 
+            courseCode={courseCode}
+            courseStartDate={courseStartDate}
+            courseEndDate={courseEndDate}
+          />
         )}
       </div>
 

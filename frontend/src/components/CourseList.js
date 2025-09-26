@@ -1,3 +1,4 @@
+// Main component for displaying a list of courses with filtering and selection capabilities
 // src/components/CourseList.js
 // This component fetches courses from the backend and displays them
 
@@ -6,17 +7,23 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import CourseCard from './CourseCard';
 
+// Component that displays a grid of courses for the current user
 function CourseList({ onCourseSelect, onCreateActivity }) {
+  // Get current user from authentication context
   const { user } = useAuth();
+  // State for storing the list of courses
   const [courses, setCourses] = useState([]);
+  // State to track loading status during data fetching
   const [loading, setLoading] = useState(true);
+  // State to store any error messages from API calls
   const [error, setError] = useState(null);
 
-  // Fetch courses when component loads
+  // Fetch courses when component mounts
   useEffect(() => {
     fetchCourses();
   }, []); // Empty dependency array means this runs once when component mounts
 
+  // Fetches courses from the backend API
   const fetchCourses = async () => {
     try {
       setLoading(true);
@@ -85,11 +92,12 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
     }
   };
 
-  // Styles
+  // Container styling for the course list
   const containerStyle = {
     padding: '20px'
   };
 
+  // Header styling with title and action buttons
   const headerStyle = {
     display: 'flex',
     justifyContent: 'space-between',
@@ -97,6 +105,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
     marginBottom: '20px'
   };
 
+  // Grid layout for displaying course cards
   const gridStyle = {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
@@ -104,6 +113,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
     marginTop: '20px'
   };
 
+  // Error message styling
   const errorStyle = {
     backgroundColor: '#f8d7da',
     color: '#721c24',
@@ -113,6 +123,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
     marginBottom: '20px'
   };
 
+  // Retry button styling
   const retryButtonStyle = {
     backgroundColor: '#007bff',
     color: 'white',
@@ -123,7 +134,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
     marginTop: '10px'
   };
 
-  // Show loading spinner
+  // Show loading spinner while fetching data
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '40px' }}>
@@ -143,7 +154,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
 
   return (
     <div style={containerStyle}>
-      {/* Header */}
+      {/* Header section with title and refresh button */}
       <div style={headerStyle}>
         <div>
           <h2>
@@ -154,7 +165,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
           </p>
         </div>
         
-        {/* Refresh button */}
+        {/* Refresh button to reload course data */}
         <button 
           onClick={fetchCourses}
           style={retryButtonStyle}
@@ -165,7 +176,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
         </button>
       </div>
 
-      {/* Error Message */}
+      {/* Error message display */}
       {error && (
         <div style={errorStyle}>
           <strong>⚠️ Error:</strong> {error}
@@ -179,7 +190,7 @@ function CourseList({ onCourseSelect, onCreateActivity }) {
         </div>
       )}
 
-      {/* Courses Grid */}
+      {/* Courses grid or empty state message */}
       {courses.length > 0 ? (
         <div style={gridStyle}>
           {courses.map(course => (

@@ -1,10 +1,17 @@
+// Garden: Visualizes weekly progress as plants growing on a garden background
+// and shows the current week's seed/progress. Accepts optional start/end
+// dates to align with the course's reporting window.
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import './Garden.css';
 
-function Garden({ courseCode }) {
+function Garden({ courseCode, courseStartDate, courseEndDate }) {
   const { user } = useAuth();
+  // gardenData shape from API:
+  // - currentWeekSeed: { seedType, activitiesCompleted, activitiesNeeded, weekStart, weekEnd }
+  // - weeklyProgress: [ { week: ISODate, plantType, grown } ]
+  // - gardenPlants: [ { id, plantType, position: { x, y }, grown } ]
   const [gardenData, setGardenData] = useState({
     currentWeekSeed: null,
     weeklyProgress: [],
@@ -14,19 +21,27 @@ function Garden({ courseCode }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // Re-fetch whenever course or student changes, or when date bounds change.
+    // This keeps the visualization aligned with the selected course window.
     if (courseCode && user?.student_number) {
       fetchGardenData();
     }
-  }, [courseCode, user]);
+  }, [courseCode, user, courseStartDate, courseEndDate]);
 
+  // Load garden data for the student in the given course (optionally bounded
+  // by a start/end date to focus the timeline).
   const fetchGardenData = async () => {
     try {
       setLoading(true);
       setError(null);
       
-      const response = await axios.get(
-        `http://localhost:5000/api/garden/${courseCode}/${user.student_number}`
-      );
+      const params = new URLSearchParams();
+      if (courseStartDate && courseEndDate) {
+        params.append('start_date', courseStartDate);
+        params.append('end_date', courseEndDate);
+      }
+      const url = `http://localhost:5000/api/garden/${courseCode}/${user.student_number}` + (params.toString() ? `?${params.toString()}` : '');
+      const response = await axios.get(url);
       
       setGardenData(response.data);
     } catch (err) {
@@ -56,12 +71,14 @@ function Garden({ courseCode }) {
     }
   };
 
+  // Utility: percentage progress for this week
   const getCurrentWeekProgress = () => {
     if (!gardenData.currentWeekSeed) return 0;
     const { activitiesCompleted, activitiesNeeded } = gardenData.currentWeekSeed;
     return Math.min((activitiesCompleted / activitiesNeeded) * 100, 100);
   };
 
+  // Resolve seed/plant images (served from public/images)
   const getSeedImage = (seedType) => {
     return `/images/seeds/${seedType}.png`;
   };
@@ -71,88 +88,134 @@ function Garden({ courseCode }) {
   };
 
   const renderCurrentWeekSeed = () => {
-    if (!gardenData.currentWeekSeed) {
-      return (
-        <div style={{ 
-          textAlign: 'center', 
-          padding: '20px', 
-          backgroundColor: '#f8f9fa', 
-          borderRadius: '8px',
-          margin: '20px 0'
-        }}>
-          <p>No active seed this week. Check back next week!</p>
-        </div>
-      );
-    }
-
-    const { seedType, activitiesCompleted, activitiesNeeded } = gardenData.currentWeekSeed;
-    const progress = getCurrentWeekProgress();
-    const isComplete = activitiesCompleted >= activitiesNeeded;
-
+  if (!gardenData.currentWeekSeed) {
+    // No seed available for the current week (e.g. before semester start)
     return (
-      <div style={{ 
-        textAlign: 'center', 
-        padding: '20px', 
-        backgroundColor: '#f8f9fa', 
-        borderRadius: '8px',
-        margin: '20px 0'
-      }}>
-        <h4>Your seed for the week:</h4>
-        
-        <div style={{ margin: '20px 0' }}>
-          <img 
-            src={getSeedImage(seedType)} 
-            alt={`${seedType} seed`}
-            style={{ width: '180px', height: '180px', objectFit: 'contain' }}
-            onError={(e) => {
-              // Fallback if image doesn't exist
-              e.target.style.display = 'none';
-            }}
-          />
-        </div>
+      <div
+        style={{
+          textAlign: 'center',
+          padding: '20px',
+          backgroundColor: '#f8f9fa',
+          borderRadius: '8px',
+          margin: '20px 0',
+        }}
+      >
+        <p>No active seed this week. Check back next week!</p>
+      </div>
+    );
+  }
 
-        <div style={{ margin: '20px 0' }}>
-          <div style={{
+  const { seedType, activitiesCompleted, activitiesNeeded } =
+    gardenData.currentWeekSeed;
+  const progress = getCurrentWeekProgress();
+  const isComplete = activitiesCompleted >= activitiesNeeded;
+
+  return (
+  <>
+    {/* Tracker Garden Header - Separate green section */}
+    <div
+      style={{
+        background: 'linear-gradient(135deg, #74cc00, #5ba300)',
+        color: 'white',
+        padding: '25px',
+        borderRadius: '10px',
+        marginBottom: '20px',
+        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+      }}
+    >
+      <h2
+        style={{
+          margin: '0',
+          fontSize: '28px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          justifyContent: 'center'
+        }}
+      >
+        🌷 Tracker Garden
+      </h2>
+    </div>
+
+    {/* Seed Section - Separate white section */}
+    <div
+      style={{
+        textAlign: 'center',
+        padding: '20px',
+        background: '#f8f9fa',
+        color: '#495057',
+        borderRadius: '8px',
+        marginBottom: '25px',
+        boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
+      }}
+    >
+      <h3>Your seed for the week:</h3>
+
+      <div style={{ margin: '20px 0' }}>
+        <img
+          src={getSeedImage(seedType)}
+          alt={`${seedType} seed`}
+          style={{ width: '180px', height: '180px', objectFit: 'contain' }}
+          onError={(e) => {
+            // Fallback if image doesn't exist
+            e.target.style.display = 'none';
+          }}
+        />
+      </div>
+
+      <div style={{ margin: '20px 0' }}>
+        <div
+          style={{
             backgroundColor: '#e9ecef',
             borderRadius: '20px',
             padding: '4px',
-            marginBottom: '10px'
-          }}>
-            <div style={{
+            marginBottom: '10px',
+          }}
+        >
+          <div
+            style={{
               backgroundColor: isComplete ? '#28a745' : '#007bff',
               height: '10px',
               borderRadius: '16px',
               width: `${progress}%`,
-              transition: 'width 0.3s ease'
-            }}></div>
-          </div>
-          
-          <p style={{ margin: '5px 0', fontSize: '14px', color: '#666' }}>
-            Activities completed: <strong>{activitiesCompleted}/{activitiesNeeded}</strong>
-          </p>
-          
-          {isComplete ? (
-            <p style={{ color: '#28a745', fontWeight: 'bold' }}>
-              🌱 Seed ready to grow! Check your garden next week.
-            </p>
-          ) : (
-            <p style={{ color: '#666', fontSize: '14px' }}>
-              Complete {activitiesNeeded - activitiesCompleted} more activities to grow your plant
-            </p>
-          )}
+              transition: 'width 0.3s ease',
+            }}
+          ></div>
         </div>
+
+        <p style={{ margin: '5px 0', fontSize: '14px', color: '#666' }}>
+          Activities completed:{' '}
+          <strong>
+            {activitiesCompleted}/{activitiesNeeded}
+          </strong>
+        </p>
+
+        {isComplete ? (
+          <p style={{ color: '#28a745', fontWeight: 'bold' }}>
+            🌱 Seed ready to grow! Check your garden next week.
+          </p>
+        ) : (
+          <p style={{ color: '#666', fontSize: '14px' }}>
+            Complete {activitiesNeeded - activitiesCompleted} more activities
+            to grow your plant
+          </p>
+        )}
       </div>
-    );
-  };
+    </div>
+  </>
+);
+};
+
 
   const renderGarden = () => {
     return (
       <div style={{ 
         position: 'relative', 
         textAlign: 'center',
-        margin: '30px 0'
+        margin: '30px 0',
+        color: '#495057'
       }}>
-        <h4>Your Garden</h4>
+        <h3>Your Garden</h3>
         
         <div style={{ 
           position: 'relative', 
@@ -190,17 +253,18 @@ function Garden({ courseCode }) {
           }}></div>
 
           {/* Plants positioned on the garden */}
+          {/* Each plant is absolutely positioned relative to the background image.
+              The backend supplies percentage coords so the layout scales
+              responsively with the image width. */}
           {gardenData.gardenPlants.map((plant) => (
             <img
               key={plant.id}
               src={getPlantImage(plant.plantType)}
-              alt={plant.grown ? `${plant.plantType} plant` : 'DeadPlant1'}
+              className="garden-plant"
               style={{
                 position: 'absolute',
                 left: `${plant.position.x}%`,
                 top: `${plant.position.y}%`,
-                width: '100px',
-                height: '100px',
                 objectFit: 'contain',
                 transform: 'translate(-50%, -50%)',
                 zIndex: 2
@@ -223,6 +287,7 @@ function Garden({ courseCode }) {
           ))}
         </div>
 
+        {/* Summary counters for quick feedback */}
         <div style={{ marginTop: '20px', fontSize: '14px', color: '#666' }}>
           <p>Plants grown: {gardenData.gardenPlants.filter(p => p.grown).length}</p>
           <p>Total weeks tracked: {gardenData.gardenPlants.length}</p>
@@ -259,6 +324,7 @@ function Garden({ courseCode }) {
       }}>
         <h4>Unable to load garden</h4>
         <p>{error}</p>
+        {/* Retry fetch in case of transient network/server errors */}
         <button 
           onClick={fetchGardenData}
           style={{
@@ -282,10 +348,10 @@ function Garden({ courseCode }) {
       {renderCurrentWeekSeed()}
       {renderGarden()}
       
-      {/* Weekly Progress History */}
+      {/* Weekly Progress History: compact view of prior weeks with simple status */}
       {gardenData.weeklyProgress.length > 0 && (
-        <div style={{ marginTop: '30px' }}>
-          <h4>Previous Weeks</h4>
+        <div style={{ marginTop: '30px', color: '#495057' }}>
+          <h3>Previous Weeks</h3>
           <div style={{ 
             display: 'grid', 
             gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', 

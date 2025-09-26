@@ -1,11 +1,11 @@
-/* Garden.css - Optional enhanced styling */
-
+/* Main container for the gamified garden component */
 .garden-container {
   padding: 20px;
   max-width: 800px;
   margin: 0 auto;
 }
 
+/* Styled section for displaying the current week's seed */
 .garden-seed-section {
   background: linear-gradient(135deg, #f8f9fa 0%, #e8f5e8 100%);
   padding: 25px;
@@ -14,6 +14,7 @@
   box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
+/* Styling for seed images with hover effects */
 .garden-seed-image {
   width: 100px;
   height: 100px;
@@ -22,10 +23,12 @@
   transition: transform 0.3s ease;
 }
 
+/* Hover effect for seed images */
 .garden-seed-image:hover {
   transform: scale(1.1);
 }
 
+/* Container for progress bar showing seed growth progress */
 .garden-progress-bar {
   background-color: #e9ecef;
   border-radius: 25px;
@@ -34,6 +37,7 @@
   box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
 }
 
+/* Animated fill for progress bar with gradient colors */
 .garden-progress-fill {
   height: 24px;
   border-radius: 20px;
@@ -47,23 +51,27 @@
   font-size: 12px;
 }
 
+/* Special styling for completed progress bars with pulsing animation */
 .garden-progress-complete {
   background: linear-gradient(90deg, #ffc107 0%, #fd7e14 100%);
   animation: pulse 2s infinite;
 }
 
+/* Pulsing animation for completed progress indicators */
 @keyframes pulse {
   0% { transform: scale(1); }
   50% { transform: scale(1.02); }
   100% { transform: scale(1); }
 }
 
+/* Container for the main garden display area */
 .garden-display {
   position: relative;
   margin: 30px 0;
   text-align: center;
 }
 
+/* Background image for the garden area */
 .garden-background {
   width: 100%;
   max-width: 650px;
@@ -72,36 +80,42 @@
   box-shadow: 0 6px 12px rgba(0,0,0,0.15);
 }
 
+/* Styling for individual plant elements positioned in the garden */
 .garden-plant {
   position: absolute;
-  width: 70px;
-  height: 70px;
+  width: 120px;
+  height: 120px;
   object-fit: contain;
   transform: translate(-50%, -50%);
   transition: transform 0.3s ease;
   filter: drop-shadow(1px 1px 3px rgba(0,0,0,0.3));
 }
 
+/* Hover effect for plant images with scaling */
 .garden-plant:hover {
   transform: translate(-50%, -50%) scale(1.2);
   z-index: 10;
 }
 
+/* Animation class for when a plant grows successfully */
 .garden-plant-grown {
   animation: grow 0.8s ease-out;
 }
 
+/* Styling for dead plants with reduced opacity and grayscale filter */
 .garden-plant-dead {
   opacity: 0.7;
   filter: grayscale(0.5) drop-shadow(1px 1px 3px rgba(0,0,0,0.3));
 }
 
+/* Growth animation for plants appearing in the garden */
 @keyframes grow {
   0% { transform: translate(-50%, -50%) scale(0); }
   50% { transform: translate(-50%, -50%) scale(1.2); }
   100% { transform: translate(-50%, -50%) scale(1); }
 }
 
+/* Grid layout for displaying garden statistics */
 .garden-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -109,6 +123,7 @@
   margin: 25px 0;
 }
 
+/* Card styling for individual statistic displays */
 .garden-stat-card {
   background: white;
   padding: 20px;
@@ -119,15 +134,18 @@
   transition: transform 0.2s ease;
 }
 
+/* Hover effect for statistic cards */
 .garden-stat-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 12px rgba(0,0,0,0.15);
 }
 
+/* Container for weekly history section */
 .garden-weekly-history {
   margin-top: 30px;
 }
 
+/* Grid layout for displaying historical weekly progress */
 .garden-history-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -135,6 +153,7 @@
   margin-top: 20px;
 }
 
+/* Card styling for individual weekly history entries */
 .garden-history-card {
   padding: 20px;
   border-radius: 10px;
@@ -143,26 +162,31 @@
   transition: all 0.3s ease;
 }
 
+/* Styling for weeks where plants were successfully grown */
 .garden-history-card-grown {
   background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
   border-color: #28a745;
 }
 
+/* Styling for weeks where plants died (goals not met) */
 .garden-history-card-dead {
   background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
   border-color: #dc3545;
 }
 
+/* Hover effect for history cards */
 .garden-history-card:hover {
   transform: scale(1.05);
   box-shadow: 0 4px 8px rgba(0,0,0,0.15);
 }
 
+/* Loading state container */
 .garden-loading {
   text-align: center;
   padding: 60px 20px;
 }
 
+/* Animated spinner for loading states */
 .garden-loading-spinner {
   border: 4px solid #f3f3f3;
   border-top: 4px solid #28a745;
@@ -173,11 +197,13 @@
   margin: 20px auto;
 }
 
+/* Spinner rotation animation */
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
 
+/* Error message styling */
 .garden-error {
   background: linear-gradient(135deg, #f8d7da 0%, #f1aeb5 100%);
   color: #721c24;
@@ -187,6 +213,7 @@
   border: 1px solid #f5c6cb;
 }
 
+/* Button styling within error messages */
 .garden-error button {
   background: #28a745;
   color: white;
@@ -198,10 +225,12 @@
   transition: background-color 0.3s ease;
 }
 
+/* Hover effect for error retry buttons */
 .garden-error button:hover {
   background: #218838;
 }
 
+/* Empty state styling when no garden data is available */
 .garden-empty-state {
   text-align: center;
   padding: 50px 20px;
@@ -211,11 +240,13 @@
   border: 2px dashed #dee2e6;
 }
 
+/* Tooltip container for hover information */
 .garden-tooltip {
   position: relative;
   display: inline-block;
 }
 
+/* Tooltip text that appears on hover */
 .garden-tooltip .tooltip-text {
   visibility: hidden;
   width: 200px;
@@ -234,12 +265,13 @@
   font-size: 12px;
 }
 
+/* Show tooltip on hover */
 .garden-tooltip:hover .tooltip-text {
   visibility: visible;
   opacity: 1;
 }
 
-/* Responsive design for garden */
+/* Responsive design adjustments for tablet screens */
 @media (max-width: 768px) {
   .garden-container {
     padding: 15px;
@@ -268,6 +300,7 @@
   }
 }
 
+/* Responsive design adjustments for mobile screens */
 @media (max-width: 480px) {
   .garden-seed-image {
     width: 60px;

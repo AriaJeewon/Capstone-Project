@@ -1,9 +1,11 @@
+/* Main container for the attendance calendar component */
 .attendance-calendar {
   max-width: 400px;
   margin: 0 auto;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
 }
 
+/* Header containing month navigation buttons and title */
 .calendar-header {
   display: flex;
   justify-content: space-between;
@@ -12,6 +14,7 @@
   padding: 0 10px;
 }
 
+/* Style for navigation buttons (previous/next month) */
 .nav-button {
   background: #ff5050;
   color: white;
@@ -23,15 +26,18 @@
   transition: background-color 0.2s;
 }
 
+/* Hover effect for navigation buttons */
 .nav-button:hover:not(:disabled) {
   background: #e04545;
 }
 
+/* Disabled state for navigation buttons */
 .nav-button:disabled {
   background: #ccc;
   cursor: not-allowed;
 }
 
+/* Month and year display title */
 .month-year {
   margin: 0;
   color: #344776;
@@ -39,6 +45,7 @@
   font-weight: 600;
 }
 
+/* Grid layout for calendar days (7-column grid for days of week) */
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -48,6 +55,7 @@
   border-radius: 8px;
 }
 
+/* Header cells for day names (Sun, Mon, etc.) */
 .day-header {
   text-align: center;
   font-weight: 600;
@@ -58,6 +66,7 @@
   border-radius: 4px;
 }
 
+/* Base style for each calendar day cell */
 .calendar-day {
   aspect-ratio: 1;
   display: flex;
@@ -70,41 +79,49 @@
   min-height: 40px;
 }
 
+/* Empty day cells (before first day of month) */
 .calendar-day.empty-day {
   background: transparent;
 }
 
+/* Style for days that actually contain a date */
 .calendar-day.has-day {
   cursor: pointer;
   transition: all 0.2s;
 }
 
+/* Hover effect for interactive day cells */
 .calendar-day.has-day:hover {
   background: #f8f9fa;
   transform: scale(1.05);
 }
 
+/* Style for days when student attended class */
 .calendar-day.attended {
   background: #d4edda;
   border: 2px solid #28a745;
 }
 
+/* Style for highlighting today's date */
 .calendar-day.today {
   background: #fff3cd;
   border: 2px solid #ffc107;
 }
 
+/* Combined style for when today is also an attended day */
 .calendar-day.attended.today {
   background: #d1ecf1;
   border: 2px solid #17a2b8;
 }
 
+/* Number display inside each day cell */
 .day-number {
   font-size: 14px;
   font-weight: 500;
   color: #333;
 }
 
+/* Checkmark indicator for attended days */
 .attendance-mark {
   position: absolute;
   top: 2px;
@@ -114,6 +131,7 @@
   font-weight: bold;
 }
 
+/* Container for the calendar legend */
 .calendar-legend {
   display: flex;
   justify-content: center;
@@ -122,6 +140,7 @@
   flex-wrap: wrap;
 }
 
+/* Individual items in the legend */
 .legend-item {
   display: flex;
   align-items: center;
@@ -130,6 +149,7 @@
   color: #666;
 }
 
+/* Color swatches used in the legend */
 .legend-color {
   width: 16px;
   height: 16px;
@@ -137,22 +157,26 @@
   border: 1px solid #ddd;
 }
 
+/* Legend color for attended days */
 .legend-color.attended {
   background: #d4edda;
   border-color: #28a745;
 }
 
+/* Legend color for today's date */
 .legend-color.today {
   background: #fff3cd;
   border-color: #ffc107;
 }
 
+/* Loading state container */
 .calendar-loading {
   text-align: center;
   padding: 40px 20px;
   color: #666;
 }
 
+/* Animated spinner for loading state */
 .spinner {
   border: 3px solid #f3f3f3;
   border-top: 3px solid #ff5050;
@@ -163,6 +187,7 @@
   margin: 0 auto 10px;
 }
 
+/* Spinner rotation animation */
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
