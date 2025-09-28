@@ -1,6 +1,7 @@
 // CourseDetails: Course hub with role-aware tabs (Overview, Students, Activities,
 // Reports for lecturers; Activities, Badges, Garden for students). Provides
 // analytics and reporting utilities and wires up activity creation/management.
+
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';

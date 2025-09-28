@@ -3194,8 +3194,6 @@ def manage_garden_settings():
         # Here you would save the settings to database
         return jsonify({'message': 'Garden settings updated successfully'}), 200
 
-
-
 # This runs when the server starts
 if __name__ == '__main__':
     print("Starting Course Engagement System Backend...")

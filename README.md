@@ -47,6 +47,9 @@ The Course Engagement System is a web-based platform that combines traditional e
 - Node.js 14+
 - npm
 
+### GitLab Link
+https://gitlab.cs.uct.ac.za/csc3003-capstone/ces_project
+
 ### Backend Setup
 1. Navigate to the backend directory:
    ```

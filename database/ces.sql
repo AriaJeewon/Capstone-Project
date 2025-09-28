@@ -1,6 +1,5 @@
 -- Course Engagement System Database Schema
 -- Based on the provided class diagram with inheritance patterns
--- FIXED: Removed subquery CHECK constraints
 
 PRAGMA foreign_keys = ON;
 
